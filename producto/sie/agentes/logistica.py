@@ -9,8 +9,9 @@ Reglas (procesos/REGLAS_FINAL.md):
 - L2 · Ventana de atención de la dirección (p. ej., "Lun-Vie 07:00-12:00"): la descarga debe terminar dentro de la
   ventana; salida del CD 06:30, tránsito y descarga supuestos.
 - L3 · Capacidad del camión de la ruta (400 paquetes, supuesto) ≥ cantidad.
-- L4 · Una entrega solo queda "Confirmada" con prueba de entrega (POD) y receptor. Sin POD queda "Pendiente de POD",
-  se escala al Supervisor de distribución y **no** pasa a facturación.
+- L4 · Una entrega solo queda "Confirmada" con prueba de entrega (POD) y receptor. Sin POD queda "Pendiente de POD" y
+  se escala al Supervisor de distribución. Toda entrega registrada pasa a finanzas, que vuelve a verificar el POD (F1):
+  logística no decide si se factura (segregación de funciones).
 - L5 · Registra la entrega (entregas_cab/det), la salida de inventario y el estado del pedido.
 
 Permisos: registra entregas y salidas de inventario. No cambia cantidades ni precios del pedido, no factura.
@@ -151,8 +152,10 @@ class AgenteLogistica(AgenteProceso):
                                 "Entrega sin prueba de entrega firmada: no pasa a facturación",
                                 ["Obtener POD del transportista", "Registrar incidencia con el cliente"], ids=ids, regla="L4")
             return self._cerrar(evento, EstadoResultado.ESCALADO,
-                                f"{id_entrega} quedó sin POD; facturación bloqueada hasta que el {self.responsable} la regularice.",
-                                codigo="SIN-POD", ids=ids, escalamiento=esc, hechos=hechos)
+                                f"{id_entrega} quedó sin POD; el {self.responsable} debe regularizarla. Finanzas recibe la "
+                                f"entrega y verifica el POD por su cuenta (control F1).",
+                                codigo="SIN-POD", ids=ids, escalamiento=esc, hechos=hechos,
+                                siguientes=[siguiente("factura", evento.fecha_negocio, prioridad=60, id_entrega=id_entrega)])
         mensaje = (f"{id_entrega}: {cantidad} paquetes entregados a las {llegada:%H:%M} del {evento.fecha_negocio:%d/%m} "
                    f"con {pod}. " + (f"Quedan {pendiente} pendientes." if pendiente > 0 else "Pedido entregado completo.")
                    + " Pasa a facturación.")

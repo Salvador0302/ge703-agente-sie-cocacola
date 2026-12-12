@@ -15,7 +15,7 @@ Un solo caso, de punta a punta, con los seis agentes coordinados por el orquesta
            indicadores y decisión gerencial                             → CEO: espera a la Gerencia (O5)
 
 Variantes (excepciones del mismo caso, para la demo de la S15 y las preguntas del examen):
-- `sin-pod`: el segundo tramo llega sin prueba de entrega → logística lo escala (L4) y finanzas no factura (F1).
+- `sin-pod`: el segundo tramo llega sin prueba de entrega → logística lo escala (L4) y finanzas bloquea la factura (F1).
 - `abono-sin-referencia`: el segundo abono llega sin referencia → finanzas no lo aplica (F6) y lo escala a Tesorería.
 - `rechaza`: el cliente rechaza la promesa alternativa → no hay pedido ni entregas ni facturas.
 
@@ -196,6 +196,8 @@ def verificar(sistema, caso: ResultadoCaso, variante: str = "normal") -> list[Ve
     if variante == "sin-pod":
         filas += [
             Verificacion("8", "logistica", "ENT-002-2 sin POD", "SIN-POD", cod("logistica", 1), "regla L4"),
+            Verificacion("8", "finanzas_operativas", "Factura del tramo 2", "FACTURA-BLOQUEADA", cod("finanzas_operativas", 1),
+                         "regla F1"),
             Verificacion("8", "finanzas_operativas", "FAC-002-2 emitida", "ninguno",
                          _valor(c, "SELECT id_factura FROM facturas_cab WHERE id_factura = 'FAC-002-2'"), "regla F1"),
         ]

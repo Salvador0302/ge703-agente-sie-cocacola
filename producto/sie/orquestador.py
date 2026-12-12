@@ -72,7 +72,7 @@ CONTINUIDAD: tuple[ReglaContinuidad, ...] = (
     ReglaContinuidad("O2", "comercial", "entrega",
                      "El pedido creado por el ERP se programa en logística, un despacho por cada tramo de la promesa"),
     ReglaContinuidad("O3", "logistica", "factura",
-                     "Solo una entrega confirmada con POD pasa a finanzas para facturar"),
+                     "Toda entrega registrada pasa a finanzas, que factura solo si tiene POD (control F1)"),
     ReglaContinuidad("O4", "finanzas_operativas", "indicadores",
                      "El pedido cobrado completo cierra el caso y pasa al agente CEO"),
     ReglaContinuidad("O5", "*", "decision_humana",
