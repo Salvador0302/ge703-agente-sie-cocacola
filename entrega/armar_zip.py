@@ -1,7 +1,7 @@
 """Arma y verifica el paquete del agente para la entrega.
 
 Uso (desde la raíz del proyecto):
-    python entrega/armar_zip.py                       → entrega/salida/GE703_PC3_Agente_G2_CocaCola.zip
+    python entrega/armar_zip.py                       → entrega/salida/GE703_EF_Agentes_G2_CocaCola.zip
     python entrega/armar_zip.py --verificar           → además lo extrae en una carpeta temporal, revisa su
                                                         contenido, busca secretos y ejecuta la demo desde ahí
     python entrega/armar_zip.py --incremento PC4      → GE703_PC4_Agente_G2_CocaCola.zip
@@ -24,7 +24,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[1]
 NOMBRE = "GE703_{incremento}_Agente_G2_CocaCola.zip"
 SALIDA = RAIZ / "entrega" / "salida"
-PERMITIDOS = ("README.md", "LICENSE", "requirements.txt", "pyproject.toml", ".env.example", "arquitectura",
+PERMITIDOS = ("README.md", "GUIA_REVISION.md", "LICENSE", "requirements.txt", "pyproject.toml", ".env.example", "arquitectura",
               "procesos", "datos", "producto", "pruebas", "fuentes", "agentes", "entrega", "docs/antecedentes")
 CARPETAS_EXCLUIDAS = {".git", ".venv", "venv", "__pycache__", ".pytest_cache", "logs", "salida"}
 SUFIJOS_EXCLUIDOS = (".db", ".db-journal", ".sqlite", ".pyc", ".zip", ".log")
@@ -55,15 +55,20 @@ def _candidatos() -> list[str]:
     return sorted(a for a in archivos if (RAIZ / a).is_file() and _permitido(a))
 
 
+def _nombre(incremento: str) -> str:
+    """El examen final pide GE703_EF_Agentes_Gx_Empresa.zip (en plural)."""
+    return "GE703_EF_Agentes_G2_CocaCola.zip" if incremento == "EF" else NOMBRE.format(incremento=incremento)
+
+
 def _carpeta(incremento: str) -> str:
-    return NOMBRE.format(incremento=incremento).removesuffix(".zip")
+    return _nombre(incremento).removesuffix(".zip")
 
 
 def construir(destino: Path = SALIDA, incremento: str = "PC3") -> Path:
     """Crea el ZIP en `destino` y devuelve su ruta. El contenido va dentro de una carpeta con el mismo nombre."""
     destino = Path(destino)
     destino.mkdir(parents=True, exist_ok=True)
-    ruta = destino / NOMBRE.format(incremento=incremento)
+    ruta = destino / _nombre(incremento)
     carpeta = _carpeta(incremento)
     with zipfile.ZipFile(ruta, "w", compression=zipfile.ZIP_DEFLATED) as z:
         for relativa in _candidatos():
@@ -77,7 +82,8 @@ def _problemas_de_contenido(z: zipfile.ZipFile) -> list[str]:
     if not nombres:
         return ["el ZIP está vacío"]
     for requerido in ("README.md", "requirements.txt", ".env.example", "producto/sie/__main__.py",
-                      "entrega/GUIA_DESPLIEGUE.md", "agentes/comercial/FICHA.md", "datos/seed/clientes.csv"):
+                      "entrega/GUIA_DESPLIEGUE.md", "agentes/comercial/FICHA.md", "datos/seed/clientes.csv",
+                      "agentes/orquestador/FICHA.md", "procesos/REGLAS_FINAL.md", "producto/sie/caso.py"):
         if not any(n.endswith("/" + requerido) for n in nombres):
             problemas.append(f"falta {requerido}")
     for n in nombres:
@@ -93,7 +99,7 @@ def _problemas_de_contenido(z: zipfile.ZipFile) -> list[str]:
 
 def _entorno_limpio() -> dict[str, str]:
     """Entorno sin la configuración local: como en la PC del docente recién descomprimido el ZIP."""
-    quitar = ("AGENT_MODE", "ANTHROPIC_API_KEY", "ANTHROPIC_MODEL", "SIE_DB", "SIE_LOGS", "SIE_LLM_ESFUERZO",
+    quitar = ("AGENT_MODE", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "LLM_PROVEEDOR", "GEMINI_MODEL", "ANTHROPIC_MODEL", "SIE_DB", "SIE_LOGS", "SIE_LLM_ESFUERZO",
               "PYTHONPATH", "PYTHONIOENCODING", "PYTHONUTF8")
     return {k: v for k, v in os.environ.items() if k not in quitar}
 
@@ -108,7 +114,10 @@ def verificar(ruta_zip: Path, ejecutar_demo: bool = True) -> list[str]:
             z.extractall(tmp)
             producto = Path(tmp) / z.namelist()[0].split("/")[0] / "producto"
             pruebas = (("diagnostico",), ("demo", "normal"), ("demo", "excepcion", "--acepta"),
-                       ("demo", "excepcion", "--rechaza"))
+                       ("demo", "excepcion", "--rechaza"), ("caso", "--sin-color"),
+                       ("caso", "--variante", "sin-pod", "--sin-color", "--sin-html"),
+                       ("caso", "--variante", "abono-sin-referencia", "--sin-color", "--sin-html"),
+                       ("caso", "--variante", "rechaza", "--sin-color", "--sin-html"))
             for argumentos in pruebas:
                 r = subprocess.run([sys.executable, "-m", "sie", *argumentos], cwd=producto, env=_entorno_limpio(),
                                    capture_output=True, timeout=300)
@@ -117,7 +126,7 @@ def verificar(ruta_zip: Path, ejecutar_demo: bool = True) -> list[str]:
                     detalle = (salida + r.stderr.decode("utf-8", "replace")).strip().splitlines()[-3:]
                     problemas.append(f"python -m sie {' '.join(argumentos)} terminó con código {r.returncode}: "
                                      + " | ".join(detalle))
-                elif argumentos[0] == "demo" and "verificaciones conformes" not in salida:
+                elif argumentos[0] in ("demo", "caso") and "verificaciones conformes" not in salida:
                     problemas.append(f"python -m sie {' '.join(argumentos)} no mostró el esperado frente a observado")
     return problemas
 
@@ -126,7 +135,7 @@ def main(argv: list[str] | None = None) -> int:
     for flujo in (sys.stdout, sys.stderr):
         flujo.reconfigure(encoding="utf-8", errors="replace")
     p = argparse.ArgumentParser(description="Arma el ZIP de entrega del Agente SIE")
-    p.add_argument("--incremento", default="PC3", choices=("PC3", "PC4", "EF"))
+    p.add_argument("--incremento", default="EF", choices=("PC3", "PC4", "EF"))
     p.add_argument("--destino", type=Path, default=SALIDA)
     p.add_argument("--verificar", action="store_true", help="extrae el ZIP y ejecuta la demo desde la copia")
     args = p.parse_args(argv)

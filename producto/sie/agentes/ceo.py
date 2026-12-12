@@ -129,7 +129,7 @@ class AgenteCEO(AgenteProceso):
                     f"{date.fromisoformat(k['reposicion_nueva']):%d/%m} → ATP-PARCIAL", ids=ids)
         opciones = [
             f"A · Producir antes {k['paquetes_perdidos']} paquetes (stock de seguridad) en cada parada planificada de un "
-            f"activo A: costo de mantener ≈ {soles(k['costo_prebuild'])} por parada",
+            f"activo A (requiere holgura de la línea las semanas previas): costo de mantener ≈ {soles(k['costo_prebuild'])} por parada",
             f"B · Mantener la política actual y aceptar entregas parciales: {soles(k['venta_diferida'])} de venta diferida "
             f"y OTIF perdido en este caso",
             "C · Mover las paradas a semanas de menor demanda (requiere validar con mantenimiento el riesgo técnico)",

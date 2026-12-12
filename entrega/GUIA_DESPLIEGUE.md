@@ -1,4 +1,4 @@
-# Guía de despliegue y ejecución · Agente SIE · G2 · Coca-Cola / ACL (PC3)
+# Guía de despliegue y ejecución · Agente SIE 5.0 · G2 · Coca-Cola / ACL (examen final)
 
 Esta guía permite ejecutar el agente y reproducir la demo solo con los archivos entregados, en Windows. La demo usa datos **sintéticos**; ningún valor corresponde a ACL.
 
@@ -13,7 +13,7 @@ Esta guía permite ejecutar el agente y reproducir la demo solo con los archivos
 
 ## Instalación
 
-1. Descomprima `GE703_PC3_Agente_G2_CocaCola.zip`. Se crea la carpeta `GE703_PC3_Agente_G2_CocaCola`.
+1. Descomprima `GE703_EF_Agentes_G2_CocaCola.zip`. Se crea la carpeta `GE703_EF_Agentes_G2_CocaCola`.
 2. Abra PowerShell en esa carpeta (en el Explorador: clic derecho → "Abrir en Terminal").
 3. **Para la demo por consola no hay que instalar nada.** Opcional, para la interfaz web y las pruebas automáticas:
 
@@ -38,9 +38,46 @@ La configuración por defecto (modo `reglas`) no necesita ningún archivo. Para 
 | `SIE_LLM_ESFUERZO` | `low`, `medium`, `high`, `xhigh` o `max` | `low` |
 | `SIE_DB`, `SIE_LOGS` | Rutas de la base y de la bitácora, relativas a la carpeta del proyecto | `datos/sie.db`, `logs` |
 
-## Ejecución de la demo
+## Caso integrado del examen final (seis agentes + orquestador)
 
 Todos los comandos se ejecutan desde la carpeta `producto`:
+
+```powershell
+cd producto
+python -m sie diagnostico                              # debe terminar en "Todo listo para la demo"
+python -m sie caso                                     # el caso PED-002 de punta a punta (12 pasos, 16 verificaciones)
+python -m sie caso --pausa                             # lo mismo, con Enter entre pasos
+python -m sie caso --agente logistica                  # solo los pasos de un agente
+python -m sie caso --variante sin-pod                  # excepción: entrega sin POD → factura bloqueada
+python -m sie caso --variante abono-sin-referencia     # excepción: abono no conciliable → Tesorería
+python -m sie caso --variante rechaza                  # excepción: el cliente rechaza la promesa
+python -m sie caso --decision-ceo A                    # registra la decisión gerencial simulada
+python -m sie caso --abrir                             # abre el informe visual en el navegador
+```
+
+Cada ejecución reinicia la base al 03/10/2026 (antes de la parada), recorre el caso, imprime la traza por pasos y la tabla **esperado frente a observado**, y escribe el informe visual `salidas/caso_PED-002_<variante>.html` (funciona sin internet). Si la consola muestra caracteres raros, agregue `--sin-color`.
+
+### Resultados esperados del caso integrado
+
+| Paso | Fecha | Agente | Esperado |
+|---|---|---|---|
+| 1 | 03/10 | Mantenimiento | OT-2026-0107: 96 h → **240 paquetes** sin producir; afecta REP-2026-041 · `IMPACTO-CAPACIDAD` |
+| 2 | 03/10 | Cadena de suministro | REP-2026-041 del 06/10 al **12/10**; ATP 462 < 540 → `ALERTA-COBERTURA` |
+| 3 | 07/10 | Comercial + ERP | SOL-002: C5 ✖ ATP 380 de 600 → `ATP-PARCIAL`; escala a Preventista 2 |
+| 4 | 08/10 | Comercial + ERP | El cliente acepta → `OK-PROMESA-ALT` · **PED-002 S/ 13 287,74** |
+| 5 | 09/10 | Logística | ENT-002: 380 paquetes con POD-002 · `ENTREGA-CONFIRMADA` |
+| 6 | 09/10 | Finanzas | FAC-002 **S/ 8 415,57**, vence 24/10 · exposición 66 % |
+| 7 | 12/10 | Cadena de suministro | Entran 240 paquetes · `RECEPCION-CONFORME` |
+| 8 | 12/10 | Logística | ENT-002-2: 220 paquetes con POD-002-2 |
+| 9 | 12/10 | Finanzas | FAC-002-2 **S/ 4 872,17**, vence 27/10 · pedido facturado al 100 % |
+| 10–11 | 24/10 y 27/10 | Finanzas | Abonos conciliados → pedido cobrado y cerrado |
+| 12 | 27/10 | CEO | 380 de 600 a tiempo (63 %), OTIF no, S/ 4 872,17 diferidos 3 días · recomienda A · `DECISION-GERENCIAL` (espera a la Gerencia) |
+| Cierre | — | — | **16 de 16 verificaciones conformes** (variantes: sin-pod 13 de 13, abono-sin-referencia 14 de 14, rechaza 5 de 5) |
+
+Evidencia de una ejecución: `pruebas/evidencia_final/`.
+
+## Demos de la PC3 (agente comercial solo)
+
 
 ```powershell
 cd producto
@@ -74,7 +111,7 @@ GEMINI_API_KEY=<su clave>
 ```
 
 3. Ejecute `python -m sie diagnostico`: debe decir `Modo del agente: llm ... proveedor LLM gemini ... API key configurada`.
-4. Ejecute las mismas demos (`python -m sie demo normal` y `python -m sie demo excepcion`). En la traza aparecen las consultas que decidió hacer la IA (`buscar_cliente`, `listar_cotizaciones`, etc.) y la explicación la redacta Gemini. Los controles C1–C5, los códigos y la promesa siguen saliendo del ERP simulado, por eso el esperado frente a observado es el mismo.
+4. Ejecute el caso (`python -m sie caso`) o las demos de la PC3 (`python -m sie demo normal` y `python -m sie demo excepcion`). En el caso integrado, cada agente agrega a la bitácora el paso «redactar con IA». En la traza aparecen las consultas que decidió hacer la IA (`buscar_cliente`, `listar_cotizaciones`, etc.) y la explicación la redacta Gemini. Los controles C1–C5, los códigos y la promesa siguen saliendo del ERP simulado, por eso el esperado frente a observado es el mismo.
 5. Si Gemini falla (clave inválida, sin internet o límite del nivel gratuito), el agente vuelve solo al modo `reglas` y lo anota como aviso: la demo no se interrumpe. Sin `.env`, todo corre en modo `reglas`.
 
 El cliente de Gemini (`producto/sie/llm/gemini.py`) usa el endpoint compatible con OpenAI de Google y solo la biblioteca estándar de Python: no hay que instalar nada. Está cubierto por `pruebas/unitarias/test_gemini.py` con un doble de la API.
@@ -145,9 +182,9 @@ Detalle de licencias, material del curso y marcas: `fuentes/LICENCIAS.md`.
 - La clave solo se lee de `.env` o del entorno. No se imprime, no entra en la bitácora y no aparece en los mensajes de error.
 - Al modo `llm` solo viaja el texto del pedido y resultados de consultas sobre datos sintéticos.
 
-## Ficha del agente
+## Fichas de los agentes
 
-Ficha completa: `agentes/comercial/FICHA.md`. Resumen:
+Fichas completas: `agentes/<agente>/FICHA.md` (mantenimiento, cadena_suministro, comercial, logistica, finanzas_operativas, ceo, orquestador). Reglas: `procesos/REGLAS_FINAL.md`. Resumen del agente comercial:
 
 | Campo | Agente comercial |
 |---|---|

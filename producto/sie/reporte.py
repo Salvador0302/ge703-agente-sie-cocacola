@@ -196,7 +196,7 @@ def construir_html(sistema, caso, filas, variante: str, run_id: str) -> str:
                               for t, v, c in barras)
                     + '</div><div class="ops"><div class="op rec"><b>A · Pre-producir</b><span>Recomendada</span><p>Antes de cada '
                     f'parada planificada de un activo A, producir {k["paquetes_perdidos"]} paquetes de stock de seguridad. Costo ≈ '
-                    f'{_soles(k["costo_prebuild"])} por parada ({k["dias_stock_prebuild"]} días en el CD).</p></div>'
+                    f'{_soles(k["costo_prebuild"])} por parada ({k["dias_stock_prebuild"]} días en el CD). Supone holgura de la línea antes de la parada.</p></div>'
                     '<div class="op"><b>B · Mantener la política</b><p>Aceptar entregas parciales: OTIF perdido y '
                     f'{_soles(k["venta_diferida"])} de venta diferida como en este caso.</p></div>'
                     '<div class="op"><b>C · Mover las paradas</b><p>Programarlas en semanas de menor demanda; requiere validar el '
