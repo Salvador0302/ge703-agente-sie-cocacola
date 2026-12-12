@@ -30,6 +30,15 @@
 | Validación humana | El grupo revisa las reglas, los supuestos (`producto/sie/supuestos.py`) y las cifras contra la salida de `python -m sie caso` antes de entregar; completa los códigos y las contribuciones del informe y graba la narración del video |
 | Evidencia | Commits de la rama `examen-final` con la línea `Co-Authored-By: Claude Opus 5.5` |
 
+## IA generativa dentro del producto (app web, v5.1)
+
+| Uso | Qué hace | Control |
+|---|---|---|
+| Intérprete del agente comercial | Lee el texto del pedido y lo traduce a cliente, cotización y cantidad con herramientas de solo lectura del CRM | El ERP valida C1–C5; si la IA falla, intérprete de reglas |
+| Redacción de los agentes y narración de la demo | Explica en lenguaje claro lo que ya decidieron las reglas | Toda cifra se compara con los hechos; si no está, se usa la plantilla (ADR-001) |
+| Asistente de compras de la tienda | Conversa con el cliente sobre precios, stock, lo más vendido, su pedido y su carrito; puede proponer productos que el cliente agrega con un clic | Solo recibe los datos de ese cliente; no confirma pedidos, fechas ni descuentos; respuesta con cifras no verificables o códigos internos → asistente de reglas |
+| Imágenes de los productos | Ilustraciones propias generadas por código (SVG), sin logotipos ni fotos de marca | Etiqueta «imagen referencial»; el equipo puede reemplazarlas por fotos propias |
+
 ## Validación humana
 
 | Integrante | Validación |

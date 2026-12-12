@@ -12,6 +12,10 @@
 | Leer la propuesta: 380 el viernes 09/10 y 220 el lunes 12/10 | «Hay 380 en el CD porque la parada de la llenadora dejó de producir 240; el saldo llega con la reposición del 12/10.» |
 | **Aceptar estas fechas** | «La decisión es del cliente (O5). Al aceptar, el ERP crea el pedido con dos entregas (EV-05) y el CEO confirma.» |
 
+En la tienda también se ve: las **imágenes referenciales** de cada producto (ilustraciones propias, sin logos de marca), la etiqueta de **estado de ventas** (🔥 más vendido, ⭐ top ventas, venta regular, 📉 menos vendido) con su barra de popularidad, el **ranking de ventas** de los últimos 30 días (se mueve con cada pedido: «↗ 24 hoy») y los filtros «Más vendidos / Menos vendidos / Menor precio / Más disponibles».
+
+**Asistente de compras (💬, abajo a la derecha):** pregúntele «¿Qué es lo más vendido?», «¿Hay stock de Inca Kola 500 ml?», «¿Cuándo llegaría mi pedido?» o pídale «Quiero 24 paquetes de Coca-Cola 500 ml»: propone el producto y el cliente lo agrega al carrito con un clic. Con la API key responde la IA (Gemini) solo con los datos de ese cliente y cada cifra se verifica; si la IA inventa un número o falla, responde el asistente de reglas. Decir: «La IA conversa, pero no decide: no confirma pedidos, ni fechas, ni descuentos; eso lo hacen las reglas y los seis agentes».
+
 Otros clientes para probar: **Bodega Don Lucho** (999111222) con pocos paquetes → «Te llegará el jueves 08/10/2026»; **Comercial Andahuaylas** (999000011) → no aceptado por crédito; **Bodega El Paraíso** (999000012) → alta pendiente; otra vez Inca Kola después de los 600 → ya no hay cupo en la reposición (S7).
 
 ## 2 · Como equipo interno (2 minutos)
@@ -28,6 +32,10 @@ Otros clientes para probar: **Bodega Don Lucho** (999111222) con pocos paquetes 
 ## Cuentas
 
 Clientes: `999111222` Don Lucho, `999333444` Los Olivos, `9990000NN` para CLI-0NN (001, 004 a 012). Clave `demo123`. Internos: `gerencia`, `analista`, clave `sie2026`. Todo es ficticio; las claves se guardan con PBKDF2-SHA256 y sal en `datos/portal_sie.sqlite3`.
+
+## Fotos propias de los productos
+
+Si el equipo tiene fotos propias, se copian en `producto/sie/web/static/productos/` con el código del producto como nombre (`PRD-001.jpg`, `PRD-002.png`, …) y la tienda las usa en lugar de la ilustración.
 
 ## Reiniciar
 

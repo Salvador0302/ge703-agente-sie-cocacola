@@ -49,6 +49,7 @@
   <h1 class="reveal">Cómo decidieron <em>los seis agentes.</em></h1>
   <p class="lead reveal" style="font-size:18px">Cada pedido de la tienda pasó por comercial, mantenimiento, cadena de suministro, logística, finanzas y el CEO. Elija un pedido y haga clic en un agente para ver todo lo que hizo para llegar a la respuesta al cliente.</p>
 </header>
+<div class="panel reveal" style="padding:14px 18px;margin-bottom:16px"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><b>📊 Ranking de productos</b><span class="yo" id="rk-sub"></span></div><div class="chips" id="rk" style="margin-top:10px"></div></div>
 <div class="barra2 reveal"><div class="chips" id="fil"></div><input id="q" placeholder="Buscar cliente, N° de registro o pedido…"><button class="navbtn" id="act">↻ Actualizar</button><span class="yo" id="cuenta"></span></div>
 <div class="cons"><div class="lst" id="lst"></div><div class="det" id="det"><div class="vacio panel">Elija un pedido de la lista.</div></div></div>
 </div>
@@ -60,7 +61,10 @@ let L=[],D=null,sel=null,fil="todos",agSel=null;
 const CL={ACEPTADO:"ok",PROPUESTA:"wait",NO_ACEPTADO:"bad",RECHAZADO_CLIENTE:"neu",HISTORICO:"neu",EN_PROCESO:"wait"};
 fetch("/api/yo").then(r=>r.json()).then(u=>{if(u.nombre)$("#yo").textContent=u.nombre});
 function pintarFil(){$("#fil").innerHTML=FIL.map(f=>`<button class="chip ${f[0]===fil?"on":""}" data-f="${f[0]}">${f[1]}</button>`).join("");$$("#fil .chip").forEach(b=>b.onclick=()=>{fil=b.dataset.f;pintarFil();lista()})}
-async function cargar(mantener){L=await api("/api/pedidos");lista();if(sel&&mantener)abrir(sel,true);else if(!sel&&L.length)abrir(L[0].id)}
+async function ranking(){const r=await api("/api/ranking");$("#rk-sub").textContent=`paquetes vendidos en los últimos ${r[0]?.dias||30} días (pedidos confirmados del ERP, incluidos los de la tienda)`;
+const C={MAS_VENDIDO:"ok",TOP:"wait",REGULAR:"neu",MENOS_VENDIDO:"bad",SIN_VENTAS:"bad"};
+$("#rk").innerHTML=r.map(p=>`<span class="chip" style="display:inline-flex;gap:8px;align-items:center;cursor:default"><img src="${p.imagen}" style="width:34px;height:26px;object-fit:contain" alt=""><b>${p.puesto}.</b> ${esc(p.nombre)} · ${p.vendidos} paq${p.hoy?` <span style="color:#86efac">↗${p.hoy} hoy</span>`:""} <span class="badge ${C[p.estado_venta]}">${esc(p.estado_venta_texto)}</span></span>`).join("")}
+async function cargar(mantener){ranking().catch(()=>{});L=await api("/api/pedidos");lista();if(sel&&mantener)abrir(sel,true);else if(!sel&&L.length)abrir(L[0].id)}
 function lista(){const q=$("#q").value.trim().toLowerCase();
 const v=L.filter(p=>(fil==="todos"||(fil==="portal"&&p.origen==="portal")||(fil==="historico"&&p.origen==="historico")||p.resultado===fil)
 &&(!q||[p.id,p.cliente,p.id_pedido,p.id_cliente].join(" ").toLowerCase().includes(q)));

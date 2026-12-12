@@ -5,7 +5,8 @@ Inicio de sesión: GET / muestra el login; un cliente entra a la tienda (tienda.
 de los agentes (index.html) y a la consulta de pedidos (/consulta). Rutas del portal (sesión por cookie HttpOnly):
 - POST /api/login {usuario, clave} · POST /api/logout · GET /api/yo
 - Cliente: GET /api/tienda/catalogo · POST /api/tienda/pedido {items} · POST /api/tienda/decision {id_registro, acepta}
-  · GET /api/tienda/mis-pedidos
+  · GET /api/tienda/mis-pedidos · GET /api/tienda/ranking · POST /api/tienda/chat {mensaje, carrito, historial}
+- Imágenes: GET /productos/PRD-001.svg (ilustración propia; o la foto que el equipo deje en static/productos/)
 - Interno: GET /api/pedidos · GET /api/pedidos/<id> · GET /api/portal/buscar?id=
 Demo del caso (interno):
 - GET  /api/estado      → versión, modo (llm o reglas), proveedor y modelo de IA, agentes.
@@ -356,6 +357,22 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._pagina("consulta.html") if s and s["rol"] == "interno" else self._redirigir("/")
             if ruta == "/base.css":
                 return self._enviar(200, (ESTATICO / "base.css").read_bytes(), "text/css; charset=utf-8")
+            if ruta.startswith("/productos/"):
+                import re as _re
+
+                from sie.web import imagenes
+
+                nombre = ruta.rsplit("/", 1)[1]
+                if not _re.fullmatch(r"[A-Za-z0-9_-]{1,40}\.(svg|png|jpe?g|webp)", nombre):
+                    return self._enviar(404, b"no encontrado", "text/plain")
+                propio = imagenes.CARPETA / nombre
+                if propio.is_file():
+                    return self._enviar(200, propio.read_bytes(), imagenes.TIPOS[propio.suffix.lower()],
+                                        {"Cache-Control": "max-age=600"})
+                svg = imagenes.svg_producto(nombre.rsplit(".", 1)[0]) if nombre.endswith(".svg") else None
+                if svg is None:
+                    return self._enviar(404, b"no encontrado", "text/plain")
+                return self._enviar(200, svg.encode("utf-8"), "image/svg+xml; charset=utf-8")
             if ruta == "/comun.js":
                 return self._enviar(200, (ESTATICO / "comun.js").read_bytes(), "text/javascript; charset=utf-8")
             if ruta == "/api/estado":
@@ -384,6 +401,8 @@ class Manejador(BaseHTTPRequestHandler):
                         return self._json_resp(tienda.catalogo(conn, s["id_cliente"]))
                     if ruta == "/api/tienda/mis-pedidos":
                         return self._json_resp(tienda.mis_pedidos(conn, s["id_cliente"]))
+                    if ruta == "/api/tienda/ranking":
+                        return self._json_resp(tienda.ranking(conn))
                 return self._enviar(404, b"no encontrado", "text/plain")
             # ---------------------------------------------------------------- interno
             if ruta.startswith("/api/"):
@@ -407,6 +426,11 @@ class Manejador(BaseHTTPRequestHandler):
 
                     with base.CANDADO:
                         return self._json_resp(tienda.detalle_pedido(portal(), ruta.rsplit("/", 1)[1]))
+                if ruta == "/api/ranking":
+                    from sie.portal import base, tienda
+
+                    with base.CANDADO:
+                        return self._json_resp(tienda.ranking(portal()))
                 if ruta == "/api/portal/buscar":
                     return self._json_resp(buscar_portal(q.get("id", [""])[0]))
             self._enviar(404, b"no encontrado", "text/plain")
@@ -440,6 +464,14 @@ class Manejador(BaseHTTPRequestHandler):
                 if self.path == "/api/tienda/pedido":
                     items = {str(k)[:12]: int(v) for k, v in (cuerpo.get("items") or {}).items() if int(v) > 0}
                     return self._json_resp(tienda.registrar_pedido(conn, s, items))
+                if self.path == "/api/tienda/chat":
+                    from sie.portal import asistente
+
+                    carrito = {str(k)[:12]: int(v) for k, v in (cuerpo.get("carrito") or {}).items()
+                               if str(v).isdigit() and int(v) > 0}
+                    return self._json_resp(asistente.responder(
+                        conn, s, str(cuerpo.get("mensaje", ""))[:500], carrito,
+                        [h for h in (cuerpo.get("historial") or []) if isinstance(h, dict)][-6:]))
                 if self.path == "/api/tienda/decision":
                     return self._json_resp(tienda.decidir(conn, s, str(cuerpo.get("id_registro", ""))[:12],
                                                           bool(cuerpo.get("acepta"))))

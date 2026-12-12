@@ -59,6 +59,55 @@ def _cliente(conn: sqlite3.Connection, id_cliente: str) -> sqlite3.Row:
     return cli
 
 
+#: Estado de venta según el puesto en el ranking de los últimos días (paquetes vendidos en el ERP).
+DIAS_RANKING = 30
+UMBRAL_POCAS_UNIDADES = 60
+_ESTADO_VENTA = {"MAS_VENDIDO": "🔥 Más vendido", "TOP": "⭐ Top ventas", "REGULAR": "Venta regular",
+                 "MENOS_VENDIDO": "📉 Menos vendido", "SIN_VENTAS": "Sin ventas recientes"}
+
+
+def ranking(conn: sqlite3.Connection, fecha: date | None = None, dias: int = DIAS_RANKING) -> list[dict[str, Any]]:
+    """Paquetes vendidos por producto en los últimos `dias` hasta la fecha de negocio (pedidos confirmados del ERP,
+    incluidos los de la tienda), con su puesto y estado: más vendido, top, regular, menos vendido o sin ventas."""
+    from sie.web.imagenes import url as url_imagen
+
+    fecha = fecha or fecha_negocio()
+    desde = (fecha - timedelta(days=dias - 1)).isoformat()
+    filas = conn.execute(
+        """
+        SELECT p.id_producto, p.descripcion, p.familia,
+               COALESCE(SUM(CASE WHEN c.id_pedido IS NOT NULL THEN d.cantidad END), 0) AS vendidos,
+               COUNT(DISTINCT c.id_pedido) AS pedidos,
+               COALESCE(SUM(CASE WHEN c.id_pedido IS NOT NULL AND c.fecha_confirmacion = ? THEN d.cantidad END), 0) AS hoy
+        FROM productos p
+        LEFT JOIN pedidos_det d ON d.id_producto = p.id_producto
+        LEFT JOIN pedidos_cab c ON c.id_pedido = d.id_pedido AND c.fecha_confirmacion BETWEEN ? AND ?
+             AND COALESCE(c.estado_pedido, '') <> 'Anulado'
+        WHERE p.estado_producto = 'Activo' AND UPPER(COALESCE(p.vendible, '')) IN ('TRUE', '1', 'SI', 'SÍ')
+        GROUP BY p.id_producto ORDER BY vendidos DESC, pedidos DESC, p.id_producto
+        """, (fecha.isoformat(), desde, fecha.isoformat())).fetchall()
+    maximo = max((f["vendidos"] for f in filas), default=0) or 1
+    n = len(filas)
+    salida = []
+    for i, f in enumerate(filas, 1):
+        if i == 1 and f["vendidos"]:
+            estado = "MAS_VENDIDO"
+        elif i <= 3 and f["vendidos"]:
+            estado = "TOP"
+        elif i > n - 2:
+            estado = "MENOS_VENDIDO"
+        elif not f["vendidos"]:
+            estado = "SIN_VENTAS"
+        else:
+            estado = "REGULAR"
+        salida.append({"id_producto": f["id_producto"], "nombre": f["descripcion"].split(" · ")[0],
+                       "imagen": url_imagen(f["id_producto"]),
+                       "familia": f["familia"], "puesto": i, "vendidos": int(f["vendidos"]), "pedidos": int(f["pedidos"]),
+                       "hoy": int(f["hoy"]), "popularidad": round(f["vendidos"] / maximo, 3), "estado_venta": estado,
+                       "estado_venta_texto": _ESTADO_VENTA[estado], "dias": dias})
+    return salida
+
+
 def catalogo(conn: sqlite3.Connection, id_cliente: str, fecha: date | None = None) -> list[dict[str, Any]]:
     fecha = fecha or fecha_negocio()
     cli = _cliente(conn, id_cliente)
@@ -67,6 +116,9 @@ def catalogo(conn: sqlite3.Connection, id_cliente: str, fecha: date | None = Non
         "SELECT * FROM productos WHERE UPPER(COALESCE(vendible, '')) IN ('TRUE', '1', 'SI', 'SÍ') "
         "AND estado_producto = 'Activo' ORDER BY CASE familia WHEN 'Gaseosas' THEN 1 WHEN 'Aguas' THEN 2 "
         "WHEN 'Isotónicos' THEN 3 WHEN 'Jugos' THEN 4 ELSE 5 END, id_producto").fetchall()
+    from sie.web.imagenes import url as url_imagen
+
+    rank = {r["id_producto"]: r for r in ranking(conn, fecha)}
     salida = []
     for p in productos:
         precio = conn.execute(
@@ -92,6 +144,11 @@ def catalogo(conn: sqlite3.Connection, id_cliente: str, fecha: date | None = Non
             "disponible": max(d.disponible, 0),
             "reposicion": {"fecha": rep["fecha_reprogramada"] or rep["fecha_plan_original"],
                            "cupo": max(0, int(rep["cantidad"]) - esperan)} if rep else None,
+            "imagen": url_imagen(p["id_producto"]),
+            "estado_stock": "SIN_STOCK" if d.disponible <= 0 else (
+                "POCAS_UNIDADES" if d.disponible < UMBRAL_POCAS_UNIDADES else "DISPONIBLE"),
+            **{k: v for k, v in rank.get(p["id_producto"], {}).items()
+               if k in ("puesto", "vendidos", "pedidos", "hoy", "popularidad", "estado_venta", "estado_venta_texto", "dias")},
         })
     return salida
 

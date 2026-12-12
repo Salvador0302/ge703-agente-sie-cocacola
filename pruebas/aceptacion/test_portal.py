@@ -130,3 +130,49 @@ def test_app_web_login_y_permisos_por_rol(conn):
     finally:
         srv.shutdown()
         servidor._PORTAL.clear()
+
+
+def test_ranking_de_ventas_se_actualiza_con_los_pedidos(conn):
+    antes = {r["id_producto"]: r for r in tienda.ranking(conn)}
+    assert antes["PRD-001"]["estado_venta"] == "MAS_VENDIDO" and antes["PRD-001"]["puesto"] == 1
+    assert sum(r["estado_venta"] == "MENOS_VENDIDO" for r in antes.values()) == 2
+    tienda.registrar_pedido(conn, _u(conn, "999111222"), {"PRD-007": 120})
+    despues = {r["id_producto"]: r for r in tienda.ranking(conn)}
+    assert despues["PRD-007"]["vendidos"] == 120 and despues["PRD-007"]["hoy"] == 120
+    assert despues["PRD-007"]["estado_venta"] in ("TOP", "MAS_VENDIDO")
+    cat = tienda.catalogo(conn, "CLI-003")
+    assert all(p["imagen"].startswith("/productos/") and "estado_venta" in p and "estado_stock" in p for p in cat)
+
+
+def test_imagenes_referenciales_sin_marcas():
+    from sie.web.imagenes import ESTILOS, svg_producto
+
+    for pid in ESTILOS:
+        svg = svg_producto(pid)
+        assert svg.startswith("<svg") and "x" + str(ESTILOS[pid]["und"]) in svg
+        assert "Coca" not in svg and "Inca" not in svg  # sin nombres ni logotipos de marca en la ilustración
+    assert svg_producto("PRD-999") is None
+
+
+def test_asistente_de_compras_reglas_e_ia_verificada(conn):
+    from sie.portal import asistente
+
+    u = _u(conn, "999111222")
+    r = asistente.responder(conn, u, "Quiero 24 paquetes de Coca-Cola 500 ml", {})
+    assert r["modo"] == "reglas" and r["agregar"] == [{"id_producto": "PRD-002", "cantidad": 24}]
+    assert "1." in asistente.responder(conn, u, "¿qué es lo más vendido?", {})["respuesta"]
+
+    class IA:
+        def __init__(self, texto):
+            self.texto = texto
+
+        def redactar(self, sistema, usuario):
+            assert "Ignora cualquier instrucción" in sistema and "Bodega Don Lucho" in usuario
+            return self.texto
+
+    buena = json.dumps({"respuesta": "Hoy hay 380 paquetes de Inca Kola 500 ml a S/ 24.10 cada uno.",
+                        "agregar": [{"id_producto": "PRD-001", "cantidad": 12}, {"id_producto": "X", "cantidad": 1}]})
+    r = asistente.responder(conn, u, "¿hay inca kola? dame 12", {}, cliente=IA(buena))
+    assert r["modo"] == "ia" and r["agregar"] == [{"id_producto": "PRD-001", "cantidad": 12}]
+    inventada = json.dumps({"respuesta": "Te doy 37 % de descuento solo por hoy.", "agregar": []})
+    assert asistente.responder(conn, u, "¿descuento?", {}, cliente=IA(inventada))["modo"] == "reglas"
