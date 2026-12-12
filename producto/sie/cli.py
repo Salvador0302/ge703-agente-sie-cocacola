@@ -1,5 +1,8 @@
 """Línea de comandos del Agente SIE. Ejecutar desde la carpeta `producto/`:
 
+    python -m sie caso                   caso integrado del examen final (PED-002, seis agentes + orquestador)
+    python -m sie caso --variante sin-pod|abono-sin-referencia|rechaza   excepciones del mismo caso
+    python -m sie caso --agente finanzas_operativas --pausa   solo un agente, paso a paso (demo en vivo)
     python -m sie demo normal            caso normal (Don Lucho, TUALI)
     python -m sie demo excepcion         excepción (Los Olivos, ATP 380 de 600) con decisión humana
     python -m sie pedir "texto" --fecha 2026-10-02 --canal TUALI [--corte 2026-10-02]
@@ -166,6 +169,108 @@ def _cerrar_demo(clave: str, resultados: list[ResultadoAgente], acepta: bool, ru
     return SALIDA_OK if conformes == len(filas) else SALIDA_FALLA
 
 
+# --------------------------------------------------------------------------- caso integrado (examen final)
+
+_COLOR = {"orquestador": "95", "mantenimiento": "33", "cadena_suministro": "36", "comercial": "31", "erp": "90",
+          "logistica": "34", "finanzas_operativas": "32", "ceo": "35", "humano": "97"}
+_NOMBRE = {"orquestador": "Orquestador", "mantenimiento": "Agente de mantenimiento",
+           "cadena_suministro": "Agente de cadena de suministro", "comercial": "Agente comercial",
+           "logistica": "Agente de logística", "finanzas_operativas": "Agente de finanzas operativas",
+           "ceo": "Agente CEO", "erp": "ERP simulado", "humano": "Persona responsable"}
+
+
+def _pintar(texto: str, codigo: str, activo: bool) -> str:
+    return f"\033[{codigo}m{texto}\033[0m" if activo else texto
+
+
+def _usar_color(args: argparse.Namespace) -> bool:
+    if getattr(args, "sin_color", False) or os.environ.get("NO_COLOR") or not sys.stdout.isatty():
+        return False
+    if os.name == "nt":
+        os.system("")  # activa las secuencias ANSI en la consola de Windows
+    return True
+
+
+def cmd_caso(args: argparse.Namespace, config: Config) -> int:
+    from sie import caso as C
+    from sie.sistema import construir_sistema, preparar_base
+
+    color = _usar_color(args)
+    conn = preparar_base(config, C.CORTE)
+    sistema = construir_sistema(config, conn)
+    run_id = nuevo_run_id()
+    print(_pintar(f"\n══ Caso integrado · {C.TITULO}", "1", color))
+    print(f"   variante {args.variante} · modo {config.modo} · run {run_id} · datos sintéticos (datos/seed)")
+    resultado = C.ejecutar(sistema, args.variante, decision_ceo=args.decision_ceo, run_id=run_id)
+    entradas = sistema.bitacora.leer(run_id=run_id)
+    pasos = iter(resultado.pasos)
+    bloques: list[tuple[object, list[EntradaBitacora]]] = []
+    for e in entradas:
+        if e.agente == "orquestador" and e.paso == "enrutar":
+            bloques.append((next(pasos, None), [e]))
+        elif bloques:
+            bloques[-1][1].append(e)
+    numero = 0
+    for paso, lista in bloques:
+        if paso is None:
+            continue
+        agente = paso.resultado.agente
+        if args.agente and agente != args.agente:
+            continue
+        numero += 1
+        r = paso.resultado
+        origen = {"externo": "evento externo", "decision": "decisión de una persona"}.get(
+            paso.origen, f"activado por el orquestador (regla {paso.origen.split(':')[-1]})")
+        print()
+        print(_pintar(f"── Paso {numero} · {_dmy(paso.evento.fecha_negocio)} · {_NOMBRE.get(agente, agente)}", "1;" +
+                      _COLOR.get(agente, "0"), color) + f"  ({paso.evento.tipo}; {origen})")
+        for e in lista:
+            if e.paso in ("enrutar", "resultado"):
+                continue
+            marca = ""
+            if e.resultado.startswith("V · "):
+                marca = _pintar("✔", "32", color) + " "
+            elif e.resultado.startswith("F · "):
+                marca = _pintar("✖", "31", color) + " "
+            texto = e.resultado[4:] if marca else e.resultado
+            print(f"   {_pintar(f'{e.agente:<19}', _COLOR.get(e.agente, '0'), color)} {e.paso:<29} {marca}{texto}")
+            if e.escalado_a:
+                print(f"   {'':<19} {'':<29} " + _pintar(f"→ escala a {e.escalado_a}", "33", color)
+                      + (f" · límite {_dmy(e.fecha_limite)}" if e.fecha_limite else ""))
+        estado = str(r.estado)
+        tono = "32" if estado == "COMPLETADO" else "33" if estado in ("ESPERA_HUMANO", "ESCALADO") else "31"
+        print("   " + _pintar(f"{estado} · {r.codigo or 'sin código'}", "1;" + tono, color) + f" · {r.mensaje}")
+        if args.pausa and sys.stdin.isatty():
+            input(_pintar("   [Enter] siguiente paso", "2", color))
+    filas = C.verificar(sistema, resultado, args.variante)
+    _titulo("Esperado frente a observado (EP, cálculo a mano y base después del recorrido)")
+    ancho = max(len(f.nombre) for f in filas)
+    for f in filas:
+        estado = _pintar("Conforme", "32", color) if f.conforme else _pintar("NO CONFORME", "31", color)
+        print(f"  {f.paso:>2} {f.agente:<19} {f.nombre:<{ancho}}  esperado {f.esperado:<28} observado {f.observado:<28} {estado}")
+    conformes = sum(f.conforme for f in filas)
+    print(f"\n{conformes} de {len(filas)} verificaciones conformes · run {run_id}")
+    for p in resultado.pendientes:
+        esc = p.escalamiento
+        print(_pintar(f"\nDecisión pendiente de una persona · {esc.id_escalamiento} · {esc.responsable}", "1;33", color))
+        print(f"  {esc.objeto}")
+        for o in esc.opciones:
+            print(f"   - {o}")
+        recomendada = (esc.datos or {}).get("recomendada")
+        if recomendada:
+            print(f"  El agente CEO recomienda la opción {recomendada}; la decide la persona responsable.")
+    ruta = None
+    if not args.sin_html:
+        from sie.reporte import escribir_reporte
+
+        ruta = escribir_reporte(sistema, resultado, filas, args.variante, run_id)
+        print(f"\nInforme visual del caso: {ruta}")
+        if args.abrir:
+            webbrowser.open(ruta.as_uri())
+    print(f"Bitácora: {config.ruta_bitacora}  ·  python -m sie bitacora --run {run_id}")
+    return SALIDA_OK if conformes == len(filas) else SALIDA_FALLA
+
+
 def cmd_pedir(args: argparse.Namespace, config: Config) -> int:
     from sie.sistema import preparar_base
 
@@ -261,6 +366,19 @@ def _estado_bloques(config: Config) -> dict[str, str]:
         estado["C"] = f"pendiente ({e})"
     except Exception as e:  # noqa: BLE001
         estado["C"] = f"error {type(e).__name__}: {e}"
+    try:
+        from sie import caso as C
+
+        conn2 = conectar()
+        seed.crear_base(conn2, C.CORTE)
+        cfg = Config(modo="reglas", ruta_db=config.ruta_db, carpeta_logs=config.carpeta_logs)
+        sistema = construir_sistema(cfg, conn2, bitacora=BitacoraMemoria())
+        res = C.ejecutar(sistema, "normal")
+        filas = C.verificar(sistema, res, "normal")
+        ok = sum(f.conforme for f in filas)
+        estado["F"] = f"listo ({ok} de {len(filas)} conformes)" if ok == len(filas) else f"{ok} de {len(filas)} conformes"
+    except Exception as e:  # noqa: BLE001
+        estado["F"] = f"error {type(e).__name__}: {e}"
     return estado
 
 
@@ -274,7 +392,7 @@ def cmd_agentes(args: argparse.Namespace, config: Config) -> int:
         if a.nombre == "comercial":
             estado = "implementado" if bloques.get("C") == "listo" else "en construcción"
         else:
-            estado = "no implementado aún"
+            estado = "implementado" if bloques.get("F", "").startswith("listo") else "en construcción"
         print(f"  {a.nombre:<20} {estado:<20} {a.incremento:<12} eventos: {tipos}")
         print(f"  {'':<20} {a.proceso}" + (f" · {a.nota}" if a.nota else ""))
     return SALIDA_OK
@@ -303,6 +421,8 @@ def cmd_diagnostico(args: argparse.Namespace, config: Config) -> int:
     bloques = _estado_bloques(config)
     chequeo(bloques.get("B") == "listo", "Datos y ERP simulado (bloque B)", bloques.get("B", "—"))
     chequeo(bloques.get("C") == "listo", "Caso normal de punta a punta (bloque C)", bloques.get("C", "—"))
+    chequeo(bloques.get("F", "").startswith("listo"), "Caso integrado con los seis agentes (examen final)",
+            bloques.get("F", "—"))
     opcionales = {m: importlib.util.find_spec(m) is not None for m in ("streamlit", "anthropic", "pytest")}
     for modulo, ok in opcionales.items():
         filas.append((True, f"Opcional: {modulo}", "instalado" if ok else "no instalado (pip install -r requirements.txt)"))
@@ -355,6 +475,19 @@ def _parser() -> argparse.ArgumentParser:
     decision.add_argument("--rechaza", action="store_true", help="el cliente rechaza la promesa (sin preguntar)")
     con_modo(d)
     d.set_defaults(funcion=cmd_demo)
+
+    c = sub.add_parser("caso", help="caso integrado del examen final: seis agentes coordinados por el orquestador")
+    c.add_argument("--variante", choices=("normal", "sin-pod", "abono-sin-referencia", "rechaza"), default="normal")
+    c.add_argument("--agente", choices=("mantenimiento", "cadena_suministro", "comercial", "logistica",
+                                        "finanzas_operativas", "ceo"), help="muestra solo los pasos de un agente")
+    c.add_argument("--decision-ceo", dest="decision_ceo", choices=("A", "B", "C"),
+                   help="registra la decisión gerencial simulada (por defecto queda pendiente)")
+    c.add_argument("--pausa", action="store_true", help="espera Enter entre pasos (para exponer)")
+    c.add_argument("--abrir", action="store_true", help="abre el informe visual en el navegador")
+    c.add_argument("--sin-html", action="store_true", help="no escribe el informe visual")
+    c.add_argument("--sin-color", action="store_true")
+    con_modo(c)
+    c.set_defaults(funcion=cmd_caso)
 
     q = sub.add_parser("pedir", help="envía una solicitud de pedido en texto libre")
     q.add_argument("texto")
