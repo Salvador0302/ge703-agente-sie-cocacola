@@ -48,7 +48,7 @@ class AgenteCEO(AgenteProceso):
         entregas = c.execute("SELECT ec.*, ed.cantidad_entregada FROM entregas_cab ec JOIN entregas_det ed "
                              "ON ed.id_entrega = ec.id_entrega WHERE ec.id_pedido = ? ORDER BY ec.fecha_entrega",
                              (id_pedido,)).fetchall()
-        pedida = int(det["cantidad"])
+        pedida = int(c.execute("SELECT SUM(cantidad) FROM pedidos_det WHERE id_pedido = ?", (id_pedido,)).fetchone()[0])
         a_tiempo = sum(e["cantidad_entregada"] for e in entregas if date.fromisoformat(e["fecha_entrega"]) <= prometida)
         entregada = sum(e["cantidad_entregada"] for e in entregas)
         ultima = max((date.fromisoformat(e["fecha_entrega"]) for e in entregas), default=prometida)
@@ -74,7 +74,8 @@ class AgenteCEO(AgenteProceso):
         # Causa raíz y capacidad (K4)
         causa = c.execute("SELECT r.*, o.horas_parada, o.id_activo, a.capacidad_paq_dia, o.inicio, o.fin FROM plan_reposicion r "
                           "JOIN ordenes_trabajo o ON o.id_ot = r.id_ot_causa JOIN activos a ON a.id_activo = o.id_activo "
-                          "WHERE r.id_producto = ? ORDER BY r.fecha_plan_original LIMIT 1", (det["id_producto"],)).fetchone()
+                          "WHERE r.id_producto = ? AND r.estado IN ('Reprogramada', 'Recibida') AND r.fecha_reprogramada "
+                          "IS NOT NULL ORDER BY r.fecha_plan_original LIMIT 1", (det["id_producto"],)).fetchone()
         precio_neto = _d(det["base_imponible"]) / _d(det["cantidad"])
         costo = _d(c.execute("SELECT costo_unitario_referencia FROM productos WHERE id_producto = ?",
                              (det["id_producto"],)).fetchone()[0])
@@ -123,10 +124,13 @@ class AgenteCEO(AgenteProceso):
         self._regla(evento, "K3", "cobranza", not atrasos,
                     "; ".join(f"{x['id_factura']} cobrada a {x['dias_cobro']} días" + (f" ({x['atraso']} de atraso)" if x["atraso"] else "")
                               for x in k["cobros"]), ids=ids)
-        self._regla(evento, "K4", "causa raíz trazable", bool(k["id_ot"]),
-                    f"{k['id_ot']} ({k['horas_parada']} h en {k['id_activo']}) → −{k['paquetes_perdidos']} paq → "
-                    f"{k['id_reposicion']} del {date.fromisoformat(k['reposicion_original']):%d/%m} al "
-                    f"{date.fromisoformat(k['reposicion_nueva']):%d/%m} → ATP-PARCIAL", ids=ids)
+        if k["id_ot"] and k["reposicion_nueva"]:
+            causa = (f"{k['id_ot']} ({k['horas_parada']} h en {k['id_activo']}) → −{k['paquetes_perdidos']} paq → "
+                     f"{k['id_reposicion']} del {date.fromisoformat(k['reposicion_original']):%d/%m} al "
+                     f"{date.fromisoformat(k['reposicion_nueva']):%d/%m}")
+        else:
+            causa = "sin parada de mantenimiento que afecte al producto en este caso"
+        self._regla(evento, "K4", "causa raíz trazable", bool(k["id_ot"] and k["reposicion_nueva"]), causa, ids=ids)
         opciones = [
             f"A · Producir antes {k['paquetes_perdidos']} paquetes (stock de seguridad) en cada parada planificada de un "
             f"activo A (requiere holgura de la línea las semanas previas): costo de mantener ≈ {soles(k['costo_prebuild'])} por parada",
@@ -147,6 +151,11 @@ class AgenteCEO(AgenteProceso):
                    f"Recomendación A: pre-producir {k['paquetes_perdidos']} paquetes antes de cada parada planificada "
                    f"(≈ {soles(k['costo_prebuild'])} por parada) frente a {soles(k['margen_en_riesgo'])} de margen en riesgo. "
                    f"Decide la {self.responsable}.")
+        if not k["paquetes_perdidos"]:
+            mensaje = (f"Resumen ejecutivo del caso {id_pedido} ({k['cliente']}): se entregaron a tiempo {k['a_tiempo']} de "
+                       f"{k['pedida']} ({k['fill_rate_a_tiempo']:.0%}), con {soles(k['venta_diferida'])} facturados después de "
+                       f"la promesa y {soles(k['cobrado'])} cobrados. No hubo parada que explique un faltante. "
+                       f"Decide la {self.responsable} si cambia la política de inventario.")
         return self._cerrar(evento, EstadoResultado.ESPERA_HUMANO, mensaje, codigo="DECISION-GERENCIAL", ids=ids,
                             escalamiento=esc, hechos=k)
 

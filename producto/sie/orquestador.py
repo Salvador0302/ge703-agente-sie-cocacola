@@ -151,7 +151,8 @@ class Orquestador:
 
     def recorrer(self, externos: list[Evento], decisor: Callable[[ResultadoAgente], Evento | None] | None = None,
                  antes_de: Callable[[date], None] | None = None,
-                 complementos: dict[str, dict[str, Any]] | None = None) -> ResultadoCaso:
+                 complementos: dict[str, dict[str, Any]] | None = None,
+                 al_resultado: Callable[[ResultadoAgente], list[Evento]] | None = None) -> ResultadoCaso:
         """Ejecuta un caso completo: eventos externos + los que proponen los agentes, en orden de fecha de negocio.
 
         - `externos`: eventos que llegan de fuera (una OT que empieza, una llamada, un lote que llega, un abono).
@@ -162,7 +163,10 @@ class Orquestador:
           queda pendiente con ese escalamiento.
         - `antes_de(fecha)`: se llama antes de cada evento (por ejemplo, para cargar las transacciones de fondo del día).
         - `complementos`: datos que llegan de fuera para un evento generado, por clave "PED-002#1" (p. ej., la prueba
-          de entrega que firma el cliente en la ruta). En la simulación los aporta el guion del caso.
+          de entrega que firma el cliente en la ruta). En la simulación los aporta el guion del caso. Acepta comodines
+          "*#1" (tramo 1 de cualquier pedido) y "*".
+        - `al_resultado(r)`: eventos externos que provoca un resultado (p. ej., el banco simulado paga una factura
+          emitida en su vencimiento). Se usa en el caso libre.
         """
         run_id = externos[0].run_id if externos else ""
         caso = ResultadoCaso(run_id=run_id)
@@ -199,8 +203,11 @@ class Orquestador:
                                               f"{tramo['tramo']} ({tramo['cantidad']} paq) el {tramo['fecha']}", regla, run_id)
                     poner(Evento(tipo="entrega", fecha_negocio=date.fromisoformat(tramo["fecha"]), origen="orquestador:O2",
                                  datos={"id_pedido": r.ids["id_pedido"], **tramo,
-                                        **(complementos or {}).get(f"{r.ids['id_pedido']}#{tramo['tramo']}", {})}),
+                                        **self._complemento(complementos, r.ids["id_pedido"], tramo["tramo"])}),
                          40, "orquestador:O2")
+            if al_resultado is not None:
+                for nuevo in al_resultado(r) or []:
+                    poner(nuevo, int(nuevo.datos.pop("_prioridad", 30)), "externo")
             if r.estado == EstadoResultado.ESPERA_HUMANO and r.escalamiento is not None:
                 decision = decisor(r) if decisor is not None else None
                 regla = regla_continuidad("*", "decision_humana")
@@ -213,6 +220,11 @@ class Orquestador:
                                           f"({r.escalamiento.id_escalamiento})", regla, run_id)
                 poner(decision, 5, "decision")
         return caso
+
+    @staticmethod
+    def _complemento(complementos: dict | None, id_pedido: str, tramo: int) -> dict:
+        c = complementos or {}
+        return c.get(f"{id_pedido}#{tramo}") or c.get(f"*#{tramo}") or c.get("*") or {}
 
     def _log_continuidad(self, ev: Evento, texto: str, regla: ReglaContinuidad | None, run_id: str) -> None:
         self.bitacora.registrar(EntradaBitacora(

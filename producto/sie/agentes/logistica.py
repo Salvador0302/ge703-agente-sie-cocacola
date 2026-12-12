@@ -60,19 +60,40 @@ class AgenteLogistica(AgenteProceso):
             "SELECT c.*, dir.ventana_entrega, dir.distrito, dir.restriccion_entrega FROM pedidos_cab c "
             "JOIN direcciones dir ON dir.id_direccion = c.id_direccion_entrega WHERE c.id_pedido = ?",
             (id_pedido,)).fetchone()
-        linea = self.conn.execute("SELECT * FROM pedidos_det WHERE id_pedido = ? ORDER BY numero_linea LIMIT 1",
-                                  (id_pedido,)).fetchone()
+        lineas = self.conn.execute(
+            "SELECT d.*, d.cantidad - COALESCE((SELECT SUM(e.cantidad_entregada) FROM entregas_det e WHERE e.id_pedido = "
+            "d.id_pedido AND e.numero_linea_pedido = d.numero_linea), 0) AS pendiente FROM pedidos_det d "
+            "WHERE d.id_pedido = ? ORDER BY d.numero_linea", (id_pedido,)).fetchall()
+        # Línea principal del tramo: la que tiene faltante en el CD (la de la promesa); las demás van completas en el
+        # primer tramo (pedidos de varias líneas en el caso libre).
+        linea = next((l for l in lineas if l["pendiente"] > 0 and stock_fisico(
+            self.conn, l["id_producto"], evento.fecha_negocio) < l["pendiente"]), None) or next(
+            (l for l in lineas if l["pendiente"] > 0), lineas[0] if lineas else None)
+        extras = [l for l in lineas if linea is not None and l["numero_linea"] != linea["numero_linea"]
+                  and l["pendiente"] > 0] if tramo == 1 else []
         ids = {"id_pedido": id_pedido, "tramo": tramo, "id_entrega": id_entrega}
         if cab is None or linea is None:
             return self._cerrar(evento, EstadoResultado.ERROR, f"El pedido {id_pedido} no existe.", codigo="PEDIDO-INEXISTENTE",
                                 ids=ids)
         producto = linea["id_producto"]
+        cantidad = min(cantidad, int(linea["pendiente"])) if extras or len(lineas) > 1 else cantidad
         almacen = "ALM-001"
         self._log(evento, "planificar despacho", f"{id_pedido} tramo {tramo} · {cantidad} paq de {producto} · "
                   f"{almacen} → {cab['id_direccion_entrega']} ({cab['distrito']})", ids=ids)
 
         # L1 stock
         fisico = stock_fisico(self.conn, producto, evento.fecha_negocio, almacen)
+        for l in extras:
+            fx = stock_fisico(self.conn, l["id_producto"], evento.fecha_negocio, almacen)
+            if not self._regla(evento, "L1", "stock en el CD", fx >= l["pendiente"],
+                               f"{l['id_producto']}: físico {fx} {'≥' if fx >= l['pendiente'] else '<'} {l['pendiente']}",
+                               ids=ids):
+                esc = self._escalar(evento, f"ESC-{id_entrega}-L1", f"Despacho de {id_pedido} tramo {tramo}",
+                                    f"Faltan {l['pendiente'] - fx} paquetes de {l['id_producto']} en {almacen}",
+                                    ["Reprogramar el tramo", "Transferir desde otro CD"], responsable="Planeamiento CD",
+                                    ids=ids, regla="L1")
+                return self._cerrar(evento, EstadoResultado.ESCALADO, f"No se despacha {id_pedido}: falta {l['id_producto']}.",
+                                    codigo="SIN-STOCK", ids=ids, escalamiento=esc)
         if not self._regla(evento, "L1", "stock en el CD", fisico >= cantidad,
                            f"físico {fisico} {'≥' if fisico >= cantidad else '<'} {cantidad} del tramo", ids=ids,
                            detalle={"fisico": fisico}):
@@ -93,6 +114,9 @@ class AgenteLogistica(AgenteProceso):
             texto = f"sin ventana declarada ({cab['ventana_entrega']})"
         else:
             dias, desde, hasta = ventana
+            if llegada.time() < desde:  # el camión espera a que abra la ventana
+                llegada = datetime.combine(evento.fecha_negocio, desde)
+                fin_servicio = llegada + SERVICIO_DESCARGA
             dentro = evento.fecha_negocio.weekday() in dias and desde <= llegada.time() and fin_servicio.time() <= hasta
             texto = (f"{_NOMBRE_DIA[evento.fecha_negocio.weekday()]} {evento.fecha_negocio:%d/%m}: llega {llegada:%H:%M}, "
                      f"termina {fin_servicio:%H:%M} · ventana {cab['ventana_entrega']}")
@@ -104,11 +128,12 @@ class AgenteLogistica(AgenteProceso):
                                 codigo="FUERA-VENTANA", ids=ids, escalamiento=esc)
 
         # L3 capacidad del camión
-        if not self._regla(evento, "L3", "capacidad del camión", cantidad <= CAPACIDAD_CAMION_PAQ,
-                           f"{cantidad} paq {'≤' if cantidad <= CAPACIDAD_CAMION_PAQ else '>'} {CAPACIDAD_CAMION_PAQ} del "
+        carga = cantidad + sum(l["pendiente"] for l in extras)
+        if not self._regla(evento, "L3", "capacidad del camión", carga <= CAPACIDAD_CAMION_PAQ,
+                           f"{carga} paq {'≤' if carga <= CAPACIDAD_CAMION_PAQ else '>'} {CAPACIDAD_CAMION_PAQ} del "
                            f"camión de la ruta R-03 (ACT-CAM-01)", ids=ids):
             esc = self._escalar(evento, f"ESC-{id_entrega}-L3", f"Carga de {id_pedido} tramo {tramo}",
-                                f"{cantidad} paquetes superan la capacidad del camión", ["Dividir en dos viajes", "Asignar otro camión"],
+                                f"{carga} paquetes superan la capacidad del camión", ["Dividir en dos viajes", "Asignar otro camión"],
                                 ids=ids, regla="L3")
             return self._cerrar(evento, EstadoResultado.ESCALADO, "La carga supera la capacidad del camión.",
                                 codigo="SOBRECARGA", ids=ids, escalamiento=esc)
@@ -119,7 +144,7 @@ class AgenteLogistica(AgenteProceso):
         estado = "Confirmada" if con_pod else "Pendiente de POD"
         entregado_antes = int(self.conn.execute(
             "SELECT COALESCE(SUM(cantidad_entregada), 0) FROM entregas_det WHERE id_pedido = ?", (id_pedido,)).fetchone()[0])
-        pendiente = linea["cantidad"] - entregado_antes - cantidad
+        pendiente = sum(l["cantidad"] for l in lineas) - entregado_antes - cantidad - sum(l["pendiente"] for l in extras)
         observacion = (f"{cantidad} entregados; {pendiente} pendientes de reposición" if pendiente > 0
                        else "Entrega completa" if tramo == 1 else f"Saldo del pedido ({cantidad}) entregado")
         with self.conn:
@@ -138,6 +163,18 @@ class AgenteLogistica(AgenteProceso):
                 "VALUES (?, ?, ?, ?, 'Salida entrega', 0, ?, ?, 1, ?, ?)",
                 (f"MOV-{id_entrega}", producto, almacen, evento.fecha_negocio.isoformat(), cantidad, id_entrega,
                  f"LOT-{producto[-3:]}-10", f"Salida por {id_entrega}"))
+            for k, l in enumerate(extras, 2):
+                self.conn.execute(
+                    "INSERT INTO entregas_det (id_entrega, numero_linea, id_pedido, numero_linea_pedido, id_producto, "
+                    "cantidad_entregada, lote, unidad_medida) VALUES (?, ?, ?, ?, ?, ?, ?, 'CJ')",
+                    (id_entrega, k, id_pedido, l["numero_linea"], l["id_producto"], l["pendiente"],
+                     f"LOT-{l['id_producto'][-3:]}-10"))
+                self.conn.execute(
+                    "INSERT INTO movimientos_inventario (id_movimiento_inventario, id_producto, id_almacen, fecha_movimiento, "
+                    "tipo_movimiento, cantidad_entrada, cantidad_salida, id_entrega, numero_linea_entrega, lote, referencia) "
+                    "VALUES (?, ?, ?, ?, 'Salida entrega', 0, ?, ?, ?, ?, ?)",
+                    (f"MOV-{id_entrega}-{k}", l["id_producto"], almacen, evento.fecha_negocio.isoformat(), l["pendiente"],
+                     id_entrega, k, f"LOT-{l['id_producto'][-3:]}-10", f"Salida por {id_entrega}"))
             self.conn.execute("UPDATE pedidos_cab SET estado_pedido = ? WHERE id_pedido = ?",
                               ("Entrega parcial" if pendiente > 0 else "Entregado", id_pedido))
         self._log(evento, "registrar entrega", f"{id_entrega} · {cantidad} paq · {estado} · físico CD {fisico - cantidad}",
@@ -156,7 +193,7 @@ class AgenteLogistica(AgenteProceso):
                                 f"entrega y verifica el POD por su cuenta (control F1).",
                                 codigo="SIN-POD", ids=ids, escalamiento=esc, hechos=hechos,
                                 siguientes=[siguiente("factura", evento.fecha_negocio, prioridad=60, id_entrega=id_entrega)])
-        mensaje = (f"{id_entrega}: {cantidad} paquetes entregados a las {llegada:%H:%M} del {evento.fecha_negocio:%d/%m} "
+        mensaje = (f"{id_entrega}: {carga} paquetes entregados a las {llegada:%H:%M} del {evento.fecha_negocio:%d/%m} "
                    f"con {pod}. " + (f"Quedan {pendiente} pendientes." if pendiente > 0 else "Pedido entregado completo.")
                    + " Pasa a facturación.")
         return self._cerrar(evento, EstadoResultado.COMPLETADO, mensaje, codigo="ENTREGA-CONFIRMADA", ids=ids, hechos=hechos,

@@ -231,3 +231,186 @@ def resumen(sistema, caso: ResultadoCaso) -> dict[str, Any]:
             "SELECT 1 FROM facturas_cab WHERE id_pedido = ?", (ID_PEDIDO,)).fetchone():
         kpis = ceo.calcular(ID_PEDIDO)
     return {"kpis": kpis, "pendientes": [p.escalamiento.id_escalamiento for p in caso.pendientes if p.escalamiento]}
+
+
+# =========================================================================== caso libre
+
+@dataclass
+class ParametrosLibres:
+    """Lo que el usuario elige en la app para probar cualquier caso con los mismos agentes."""
+    texto: str = ""
+    canal: str = "Teléfono"
+    fecha_pedido: date = date(2026, 10, 7)
+    con_parada: bool = True
+    cliente_acepta: bool = True
+    con_pod: bool = True
+    banco_con_referencia: bool = True
+    dias_atraso_pago: int = 0
+
+
+def guion_libre(p: ParametrosLibres, run_id: str | None = None) -> GuionCaso:
+    """Eventos externos del caso libre. Los cobros no se escriben aquí: los genera el banco simulado al emitirse
+    cada factura (ver `ejecutar_libre`)."""
+    run_id = run_id or nuevo_run_id()
+
+    def ev(tipo: str, fecha: date, prioridad: int = 30, **datos: Any) -> Evento:
+        return Evento(tipo=tipo, fecha_negocio=fecha, datos={**datos, "_prioridad": prioridad}, origen="guion",
+                      run_id=run_id)
+
+    externos = []
+    if p.con_parada:
+        externos.append(ev("orden_trabajo", date(2026, 10, 3), id_ot="OT-2026-0107"))
+    externos.append(ev("pedido", p.fecha_pedido, canal=p.canal, texto=p.texto))
+    llegada = date(2026, 10, 12) if p.con_parada else date(2026, 10, 6)
+    externos.append(ev("recepcion", llegada, prioridad=10, id_reposicion="REP-2026-041"))
+    pod = {"pod": "POD-SIM", "receptor": "Encargado de recepción (ficticio)"} if p.con_pod else {}
+    return GuionCaso(variante="libre", externos=externos, complementos={"*#1": dict(pod, pod="POD-SIM-1") if pod else {},
+                                                                      "*#2": dict(pod, pod="POD-SIM-2") if pod else {},
+                                                                      "*": pod})
+
+
+def catalogo(conn) -> list[dict[str, Any]]:
+    """Cotizaciones aceptadas del CRM (las que pueden convertirse en pedido) para armar un caso libre."""
+    filas = conn.execute(
+        "SELECT c.id_cotizacion, c.numero_cotizacion, c.fecha_emision, c.vigente_hasta, c.acepta_entrega_parcial, "
+        "c.importe_total, cl.id_cliente, cl.nombre_comercial FROM cotizaciones_cab c JOIN direcciones d ON "
+        "d.id_direccion = c.id_direccion_entrega JOIN clientes cl ON cl.id_cliente = d.id_cliente "
+        "WHERE c.estado_cotizacion = 'Aceptada' ORDER BY c.numero_cotizacion").fetchall()
+    out = []
+    for f in filas:
+        det = conn.execute("SELECT d.id_producto, p.descripcion AS producto, d.cantidad FROM cotizaciones_det d JOIN productos p "
+                           "ON p.id_producto = d.id_producto WHERE d.id_cotizacion = ?", (f["id_cotizacion"],)).fetchall()
+        out.append({**dict(f), "lineas": [dict(x) for x in det]})
+    return out
+
+
+def cotizacion_objetivo(conn, texto: str) -> str | None:
+    """Cotización a la que apunta el texto (por número o por nombre del cliente). Solo sirve para que el seed no cargue
+    el pedido histórico del mismo número; la interpretación real la hacen el agente comercial y el ERP."""
+    import re
+
+    m = re.search(r"COT-(\d{3})", texto or "", re.I)
+    if m:
+        return f"COT-{m.group(1)}"
+    t = (texto or "").lower()
+    for f in catalogo(conn):
+        if f["nombre_comercial"].lower() in t:
+            return f["numero_cotizacion"]
+    return None
+
+
+def ejecutar_libre(sistema, p: ParametrosLibres, run_id: str | None = None) -> ResultadoCaso:
+    from datetime import timedelta
+
+    from sie.db import seed
+
+    g = guion_libre(p, run_id)
+    if p.con_parada:
+        preparar_estado_inicial(sistema.conn)
+    else:
+        with sistema.conn:
+            sistema.conn.execute("UPDATE plan_reposicion SET fecha_reprogramada = NULL, estado = 'Programada' "
+                                 "WHERE id_reposicion = 'REP-2026-041'")
+    excluir: dict[str, str | None] = {"pedido": cotizacion_objetivo(sistema.conn, p.texto)}
+    if excluir["pedido"]:
+        excluir["pedido"] = "PED-" + excluir["pedido"].split("-")[1]
+
+    def antes_de(fecha: date) -> None:
+        seed.avanzar(sistema.conn, fecha, excluir_pedido=excluir["pedido"])
+
+    def decisor(r: ResultadoAgente) -> Evento | None:
+        esc = r.escalamiento
+        if esc is None or r.agente != "comercial" or r.codigo != "ATP-PARCIAL":
+            return None
+        return Evento(tipo="decision_humana", fecha_negocio=r.ids.get("_fecha") or p.fecha_pedido + timedelta(days=1),
+                      origen="persona", datos={"id_escalamiento": esc.id_escalamiento, "acepta": p.cliente_acepta,
+                                               "registrada_por": "Preventista (simulado)", "medio": "Llamada telefónica",
+                                               "evidencia": "ACEP-SIM" if p.cliente_acepta else "RECH-SIM"})
+
+    def al_resultado(r: ResultadoAgente) -> list[Evento]:
+        # El pedido solicitado no debe chocar con documentos del seed del mismo número (EP).
+        if r.agente == "comercial" and r.ids.get("id_solicitud"):
+            excluir["pedido"] = "PED-" + str(r.ids["id_solicitud"]).split("-", 1)[1]
+        if r.codigo != "FACTURA-EMITIDA":
+            return []
+        f = sistema.conn.execute("SELECT * FROM facturas_cab WHERE id_factura = ?", (r.ids["id_factura"],)).fetchone()
+        fecha = date.fromisoformat(f["fecha_vencimiento"]) + timedelta(days=max(int(p.dias_atraso_pago), 0))
+        return [Evento(tipo="cobro", fecha_negocio=fecha, origen="banco simulado",
+                       datos={"id_pago": f"PAG-SIM-{f['id_factura'][4:]}", "importe": str(f["importe_total"]),
+                              "referencia": f["numero_documento"] if p.banco_con_referencia else "",
+                              "medio": "Transferencia bancaria", "referencia_bancaria": f"SIM-BCO-{f['id_factura']}",
+                              "_prioridad": 30})]
+
+    return sistema.orquestador.recorrer(g.externos, decisor=decisor, antes_de=antes_de, complementos=g.complementos,
+                                        al_resultado=al_resultado)
+
+
+def verificar_invariantes(sistema, caso: ResultadoCaso) -> list[Verificacion]:
+    """Controles que deben cumplirse en CUALQUIER caso (no dependen de valores esperados fijos)."""
+    from sie.erp import importes
+
+    c = sistema.conn
+    filas: list[Verificacion] = []
+
+    def agregar(nombre: str, ok: bool, detalle: str, agente: str = "control", paso: str = "—") -> None:
+        filas.append(Verificacion(paso, agente, nombre, "cumple", "cumple" if ok else "no cumple", detalle))
+
+    pedidos = [r.ids["id_pedido"] for r in (x.resultado for x in caso.pasos)
+               if r.agente == "comercial" and r.ids.get("id_pedido") and r.codigo in ("OK-ACEPTADO", "OK-PROMESA-ALT")]
+    pedidos = list(dict.fromkeys(pedidos))
+    agregar("Solo el ERP crea pedidos (ADR-003)", all(
+        c.execute("SELECT 1 FROM solicitudes_pedido WHERE id_pedido = ?", (pid,)).fetchone() for pid in pedidos),
+        f"pedidos creados: {', '.join(pedidos) or 'ninguno'}", "comercial", "3–4")
+    for pid in pedidos:
+        ped = c.execute("SELECT * FROM pedidos_cab WHERE id_pedido = ?", (pid,)).fetchone()
+        pedida = c.execute("SELECT SUM(cantidad) FROM pedidos_det WHERE id_pedido = ?", (pid,)).fetchone()[0] or 0
+        entregada = c.execute("SELECT COALESCE(SUM(cantidad_entregada), 0) FROM entregas_det WHERE id_pedido = ?",
+                              (pid,)).fetchone()[0]
+        agregar(f"{pid}: entregado ≤ pedido", entregada <= pedida, f"{entregada} de {pedida}", "logistica", "5–8")
+        sin_pod = c.execute("SELECT f.id_factura FROM facturas_det d JOIN facturas_cab f ON f.id_factura = d.id_factura "
+                            "JOIN entregas_cab e ON e.id_entrega = d.id_entrega WHERE f.id_pedido = ? AND "
+                            "(e.prueba_entrega IS NULL OR e.estado_entrega <> 'Confirmada')", (pid,)).fetchall()
+        agregar(f"{pid}: toda factura tiene POD (F1)", not sin_pod, ", ".join(x[0] for x in sin_pod) or "todas con POD",
+                "finanzas_operativas", "6–9")
+        mal = []
+        for f in c.execute("SELECT * FROM facturas_cab WHERE id_pedido = ?", (pid,)).fetchall():
+            total = importes.CERO
+            for l in c.execute("SELECT * FROM facturas_det WHERE id_factura = ?", (f["id_factura"],)).fetchall():
+                total = total + importes.de_linea(l["cantidad"], l["precio_unitario"], l["descuento_pct"])
+            if f"{total.total:.2f}" != f"{Decimal(str(f['importe_total'])):.2f}":
+                mal.append(f["id_factura"])
+        agregar(f"{pid}: cada factura = cantidad × precio − descuento + IGV (F2)", not mal, ", ".join(mal) or "recalculadas al céntimo",
+                "finanzas_operativas", "6–9")
+        facturado = Decimal(str(c.execute("SELECT COALESCE(SUM(importe_total), 0) FROM facturas_cab WHERE id_pedido = ?",
+                                          (pid,)).fetchone()[0]))
+        total_ped = Decimal(str(ped["importe_total"]))
+        agregar(f"{pid}: facturado ≤ total del pedido (F3)", facturado <= total_ped,
+                f"S/ {facturado:,.2f} de S/ {total_ped:,.2f}", "finanzas_operativas", "6–9")
+        con_pod = c.execute("SELECT COALESCE(SUM(d.cantidad_entregada), 0) FROM entregas_det d JOIN entregas_cab e ON "
+                            "e.id_entrega = d.id_entrega WHERE e.id_pedido = ? AND e.estado_entrega = 'Confirmada'",
+                            (pid,)).fetchone()[0]
+        if con_pod == pedida:
+            agregar(f"{pid}: entregado completo con POD ⇒ facturado = pedido", f"{facturado:.2f}" == f"{total_ped:.2f}",
+                    f"S/ {facturado:,.2f} de S/ {total_ped:,.2f}", "finanzas_operativas", "9")
+        cobrado = Decimal(str(c.execute(
+            "SELECT COALESCE(SUM(pg.importe_aplicado), 0) FROM pagos pg JOIN facturas_cab f ON f.id_factura = pg.id_factura "
+            "WHERE f.id_pedido = ? AND pg.estado_pago = 'Aplicado'", (pid,)).fetchone()[0]))
+        agregar(f"{pid}: cobrado ≤ facturado (F6)", cobrado <= facturado, f"S/ {cobrado:,.2f} de S/ {facturado:,.2f}",
+                "finanzas_operativas", "10–11")
+    negativos = c.execute(
+        "SELECT id_producto, fecha_movimiento, SUM(COALESCE(cantidad_entrada, 0) - COALESCE(cantidad_salida, 0)) "
+        "OVER (PARTITION BY id_producto, id_almacen ORDER BY fecha_movimiento, COALESCE(cantidad_entrada, 0) DESC, "
+        "id_movimiento_inventario) AS saldo "
+        "FROM movimientos_inventario").fetchall()
+    peor = [n for n in negativos if n["saldo"] < 0]
+    agregar("Stock del CD nunca negativo (L1)", not peor,
+            f"{peor[0]['id_producto']} el {peor[0]['fecha_movimiento']}" if peor else "saldos ≥ 0", "logistica", "5–8")
+    escs = c.execute("SELECT * FROM escalamientos WHERE run_id = ?", (caso.run_id,)).fetchall()
+    sin_dueno = [e["id_escalamiento"] for e in escs if not e["responsable"] or not e["fecha_limite"]]
+    agregar("Toda excepción tiene responsable y fecha límite (ADR-005)", not sin_dueno,
+            f"{len(escs)} escalamientos" if not sin_dueno else ", ".join(sin_dueno), "orquestador", "todos")
+    rechazadas = [e for e in sistema.bitacora.leer(run_id=caso.run_id) if e.agente == "orquestador"
+                  and e.paso == "continuidad" and e.resultado.startswith("rechazada")]
+    agregar("El orquestador solo despachó continuidad permitida (O1–O5)", not rechazadas,
+            f"{len(rechazadas)} rechazadas", "orquestador", "todos")
+    return filas
