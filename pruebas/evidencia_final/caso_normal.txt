@@ -1,6 +1,6 @@
 
 ══ Caso integrado · De la parada de la llenadora al cobro · PED-002 · Comercial Los Olivos
-   variante normal · modo reglas · run RUN-20261212-025822-bb53 · datos sintéticos (datos/seed)
+   variante normal · modo reglas · run RUN-20261212-031554-ec8c · datos sintéticos (datos/seed)
 
 ── Paso 1 · 03/10/2026 · Agente de mantenimiento  (orden_trabajo; evento externo)
    mantenimiento       leer OT                       OT-2026-0107 · Preventivo mayor: overhaul de la llenadora · ACT-LLN-01 (Línea de llenado PET 500 ml (sintético)) · 03/10 06:00 → 07/10 06:00 · 96 h
@@ -144,14 +144,14 @@
   12 ceo                 Recomendación al Comité S&OP  esperado DECISION-GERENCIAL           observado DECISION-GERENCIAL           Conforme
   12 ceo                 Entregado a tiempo            esperado 380 de 600                   observado 380 de 600                   Conforme
 
-16 de 16 verificaciones conformes · run RUN-20261212-025822-bb53
+16 de 16 verificaciones conformes · run RUN-20261212-031554-ec8c
 
 Decisión pendiente de una persona · ESC-PED-002-K5 · Gerencia de Operaciones (Comité S&OP)
   Política para paradas planificadas de activos críticos
-   - A · Producir antes 240 paquetes (stock de seguridad) en cada parada planificada de un activo A: costo de mantener ≈ S/ 16.69 por parada
+   - A · Producir antes 240 paquetes (stock de seguridad) en cada parada planificada de un activo A (requiere holgura de la línea las semanas previas): costo de mantener ≈ S/ 16.69 por parada
    - B · Mantener la política actual y aceptar entregas parciales: S/ 4,872.17 de venta diferida y OTIF perdido en este caso
    - C · Mover las paradas a semanas de menor demanda (requiere validar con mantenimiento el riesgo técnico)
   El agente CEO recomienda la opción A; la decide la persona responsable.
 
 Informe visual del caso: <raíz del proyecto>/salidas/caso_PED-002_normal.html
-Bitácora: <raíz del proyecto>/logs/bitacora.jsonl  ·  python -m sie bitacora --run RUN-20261212-025822-bb53
+Bitácora: <raíz del proyecto>/logs/bitacora.jsonl  ·  python -m sie bitacora --run RUN-20261212-031554-ec8c

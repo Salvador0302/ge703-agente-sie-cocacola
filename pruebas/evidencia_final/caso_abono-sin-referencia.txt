@@ -1,6 +1,6 @@
 
 ══ Caso integrado · De la parada de la llenadora al cobro · PED-002 · Comercial Los Olivos
-   variante abono-sin-referencia · modo reglas · run RUN-20261212-025822-b252 · datos sintéticos (datos/seed)
+   variante abono-sin-referencia · modo reglas · run RUN-20261212-031554-a486 · datos sintéticos (datos/seed)
 
 ── Paso 1 · 03/10/2026 · Agente de mantenimiento  (orden_trabajo; evento externo)
    mantenimiento       leer OT                       OT-2026-0107 · Preventivo mayor: overhaul de la llenadora · ACT-LLN-01 (Línea de llenado PET 500 ml (sintético)) · 03/10 06:00 → 07/10 06:00 · 96 h
@@ -130,7 +130,7 @@
   10 finanzas_operativas Abono PAG-002-1                 esperado ABONO-CONCILIADO             observado ABONO-CONCILIADO             Conforme
   11 finanzas_operativas Abono PAG-002-2 sin referencia  esperado ABONO-NO-CONCILIADO          observado ABONO-NO-CONCILIADO          Conforme
 
-14 de 14 verificaciones conformes · run RUN-20261212-025822-b252
+14 de 14 verificaciones conformes · run RUN-20261212-031554-a486
 
 Informe visual del caso: <raíz del proyecto>/salidas/caso_PED-002_abono-sin-referencia.html
-Bitácora: <raíz del proyecto>/logs/bitacora.jsonl  ·  python -m sie bitacora --run RUN-20261212-025822-b252
+Bitácora: <raíz del proyecto>/logs/bitacora.jsonl  ·  python -m sie bitacora --run RUN-20261212-031554-a486

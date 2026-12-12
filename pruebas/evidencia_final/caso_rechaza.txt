@@ -1,6 +1,6 @@
 
 ══ Caso integrado · De la parada de la llenadora al cobro · PED-002 · Comercial Los Olivos
-   variante rechaza · modo reglas · run RUN-20261212-025822-edab · datos sintéticos (datos/seed)
+   variante rechaza · modo reglas · run RUN-20261212-031554-6a41 · datos sintéticos (datos/seed)
 
 ── Paso 1 · 03/10/2026 · Agente de mantenimiento  (orden_trabajo; evento externo)
    mantenimiento       leer OT                       OT-2026-0107 · Preventivo mayor: overhaul de la llenadora · ACT-LLN-01 (Línea de llenado PET 500 ml (sintético)) · 03/10 06:00 → 07/10 06:00 · 96 h
@@ -55,7 +55,7 @@
    3 comercial           SOL-002 intento 1          esperado ATP-PARCIAL                  observado ATP-PARCIAL                  Conforme
    4 comercial           Pedido creado              esperado ninguno                      observado ninguno                      Conforme
 
-5 de 5 verificaciones conformes · run RUN-20261212-025822-edab
+5 de 5 verificaciones conformes · run RUN-20261212-031554-6a41
 
 Informe visual del caso: <raíz del proyecto>/salidas/caso_PED-002_rechaza.html
-Bitácora: <raíz del proyecto>/logs/bitacora.jsonl  ·  python -m sie bitacora --run RUN-20261212-025822-edab
+Bitácora: <raíz del proyecto>/logs/bitacora.jsonl  ·  python -m sie bitacora --run RUN-20261212-031554-6a41

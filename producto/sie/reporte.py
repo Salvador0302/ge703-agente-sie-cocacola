@@ -79,6 +79,44 @@ def _flujo_svg(pasos_por_agente: dict[str, str]) -> str:
     return "".join(partes)
 
 
+def _linea_tiempo_svg(pasos) -> str:
+    """Línea de tiempo de negocio (03/10 → 27/10): un punto por paso, del color de su agente."""
+    fechas = [p.evento.fecha_negocio for p in pasos]
+    if not fechas:
+        return ""
+    d0, d1 = min(fechas), max(fechas)
+    dias = max((d1 - d0).days, 1)
+    w, x0, x1 = 1100, 60, 1040
+    partes = [f'<svg viewBox="0 0 {w} 150" class="flujo" role="img" aria-label="Línea de tiempo del caso">',
+              f'<line x1="{x0}" y1="70" x2="{x1}" y2="70" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/>']
+    vistos: dict[str, int] = {}
+    for n, p in enumerate(pasos, 1):
+        f = p.evento.fecha_negocio
+        x = x0 + (f - d0).days / dias * (x1 - x0)
+        k = vistos.get(f.isoformat(), 0)
+        vistos[f.isoformat()] = k + 1
+        y = 70 - k * 22 if k else 70
+        color = COLOR.get(p.resultado.agente, "#334155")
+        borde = "#f59e0b" if str(p.resultado.estado) in ("ESPERA_HUMANO",) else "#ef4444" if str(p.resultado.estado) in (
+            "ESCALADO", "ERROR") else "white"
+        partes.append(f'<g class="tp" data-paso="{n}"><circle cx="{x:.1f}" cy="{y}" r="11" fill="{color}" stroke="{borde}" '
+                      f'stroke-width="3"><title>Paso {n} · {_dm(f)} · {_e(NOMBRE.get(p.resultado.agente, ""))} · '
+                      f'{_e(p.resultado.codigo or "")}</title></circle><text x="{x:.1f}" y="{y + 4}" text-anchor="middle" '
+                      f'class="t-tp">{n}</text></g>')
+        if k == 0:
+            partes.append(f'<text x="{x:.1f}" y="104" text-anchor="middle" class="t-fe">{_dm(f)}</text>')
+    hitos = [("Parada OT-2026-0107", "2026-10-03"), ("Pedido 600 paq", "2026-10-07"), ("Entrega 1", "2026-10-09"),
+             ("Lote y entrega 2", "2026-10-12"), ("Cobro 1", "2026-10-24"), ("Cobro 2 y CEO", "2026-10-27")]
+    from datetime import date as _date
+    for t, iso in hitos:
+        f = _date.fromisoformat(iso)
+        if d0 <= f <= d1:
+            x = x0 + (f - d0).days / dias * (x1 - x0)
+            partes.append(f'<text x="{x:.1f}" y="128" text-anchor="middle" class="t-hi">{_e(t)}</text>')
+    partes.append("</svg>")
+    return "".join(partes)
+
+
 def construir_html(sistema, caso, filas, variante: str, run_id: str) -> str:
     from sie.caso import ID_PEDIDO, TITULO, resumen
 
@@ -225,7 +263,9 @@ main{{max-width:1180px;margin:-62px auto 60px;padding:0 24px;position:relative}}
 h2{{margin:0 0 6px;font-size:20px}} .lead{{color:var(--mut);margin:0 0 14px}}
 .flujo{{width:100%;height:auto}} .t-orq{{font-weight:700;font-size:15px;fill:#9d174d}} .t-orq2{{font-size:11.5px;fill:#9d174d}}
 .t-num{{fill:#fff;font-weight:700;font-size:13px}} .t-nom{{font-weight:700;font-size:14px;fill:#0f172a}} .t-rol{{font-size:11px;fill:#64748b}}
-.t-est{{font-size:12px;font-weight:600}} .t-pie{{font-size:12px;fill:#64748b}} .nodo{{cursor:pointer;transition:transform .2s}} .nodo:hover{{transform:translateY(-3px)}}
+.t-est{{font-size:12px;font-weight:600}} .t-tp{{fill:#fff;font-size:10px;font-weight:700;pointer-events:none}}
+.t-fe{{font-size:12px;fill:#334155;font-weight:600}} .t-hi{{font-size:11.5px;fill:#64748b}} .tp{{cursor:pointer}}
+.tp.on circle{{r:15;stroke:#0f172a}} .nodo.on rect{{filter:drop-shadow(0 6px 12px rgba(15,23,42,.35))}} .nodo.on{{transform:translateY(-4px)}} .t-pie{{font-size:12px;fill:#64748b}} .nodo{{cursor:pointer;transition:transform .2s}} .nodo:hover{{transform:translateY(-3px)}}
 .bar{{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 16px}}
 .fil{{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}}
 .fil.on{{background:#0f172a;color:#fff;border-color:#0f172a}} .fil i{{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}}
@@ -272,7 +312,9 @@ th{{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut
 <div class="kpis">{html_tiles}</div>
 <section class="card"><h2>Recorrido integrado</h2><p class="lead">Un evento inicia el caso (la parada de la llenadora) y el orquestador
 lo lleva de un proceso al siguiente con reglas de continuidad. Cada agente recibe información, aplica reglas del negocio y entrega un
-resultado que usa el siguiente.</p>{_flujo_svg(estado_agente)}</section>
+resultado que usa el siguiente.</p>{_flujo_svg(estado_agente)}
+<h2 style="margin-top:18px">Línea de tiempo del negocio</h2><p class="lead">Del 03/10 al 27/10: cada punto es un paso
+(color del agente; borde ámbar = espera a una persona, rojo = escalado).</p>{_linea_tiempo_svg(caso.pasos)}</section>
 <section class="card"><h2>Paso a paso, desde la bitácora</h2>
 <p class="lead">Cada regla evaluada queda con su resultado (✔ cumple · ✖ no cumple), los IDs y a quién se escala. Haga clic en un agente
 del diagrama o en un filtro; use ▶ o las teclas ← → para presentar.</p>
@@ -306,7 +348,10 @@ document.querySelectorAll('.fil[data-f]').forEach(b=>b.onclick=()=>filtrar(b.dat
 document.querySelectorAll('.nodo').forEach(n=>n.onclick=()=>{{filtrar(n.dataset.agente);document.querySelector('.bar').scrollIntoView({{behavior:'smooth'}});}});
 let abiertos=false;document.getElementById('abrir').onclick=()=>{{abiertos=!abiertos;document.querySelectorAll('details').forEach(d=>d.open=abiertos);}};
 let i=-1,t=null;function foco(n){{i=Math.max(0,Math.min(pasos.length-1,n));pasos.forEach((p,k)=>p.classList.toggle('foco',k===i));
- const p=pasos[i];p.querySelector('details').open=true;p.scrollIntoView({{behavior:'smooth',block:'center'}});}}
+ const p=pasos[i];p.querySelector('details').open=true;p.scrollIntoView({{behavior:'smooth',block:'center'}});
+ document.querySelectorAll('.nodo').forEach(n=>n.classList.toggle('on',n.dataset.agente===p.dataset.agente));
+ document.querySelectorAll('.tp').forEach(t=>t.classList.toggle('on',+t.dataset.paso===i+1));}}
+document.querySelectorAll('.tp').forEach(t=>t.onclick=()=>{{filtrar('*');foco(+t.dataset.paso-1);}});
 document.getElementById('play').onclick=function(){{filtrar('*');if(t){{clearInterval(t);t=null;this.textContent='▶ Presentar';return;}}
  this.textContent='❚❚ Pausa';if(i>=pasos.length-1)i=-1;foco(i+1);t=setInterval(()=>{{if(i>=pasos.length-1){{clearInterval(t);t=null;
  document.getElementById('play').textContent='▶ Presentar';return;}}foco(i+1);}},4500);}};

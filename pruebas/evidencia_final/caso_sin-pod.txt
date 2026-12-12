@@ -1,6 +1,6 @@
 
 ══ Caso integrado · De la parada de la llenadora al cobro · PED-002 · Comercial Los Olivos
-   variante sin-pod · modo reglas · run RUN-20261212-025822-3336 · datos sintéticos (datos/seed)
+   variante sin-pod · modo reglas · run RUN-20261212-031554-21cf · datos sintéticos (datos/seed)
 
 ── Paso 1 · 03/10/2026 · Agente de mantenimiento  (orden_trabajo; evento externo)
    mantenimiento       leer OT                       OT-2026-0107 · Preventivo mayor: overhaul de la llenadora · ACT-LLN-01 (Línea de llenado PET 500 ml (sintético)) · 03/10 06:00 → 07/10 06:00 · 96 h
@@ -121,7 +121,7 @@
    8 finanzas_operativas Factura del tramo 2        esperado FACTURA-BLOQUEADA            observado FACTURA-BLOQUEADA            Conforme
    8 finanzas_operativas FAC-002-2 emitida          esperado ninguno                      observado ninguno                      Conforme
 
-13 de 13 verificaciones conformes · run RUN-20261212-025822-3336
+13 de 13 verificaciones conformes · run RUN-20261212-031554-21cf
 
 Informe visual del caso: <raíz del proyecto>/salidas/caso_PED-002_sin-pod.html
-Bitácora: <raíz del proyecto>/logs/bitacora.jsonl  ·  python -m sie bitacora --run RUN-20261212-025822-3336
+Bitácora: <raíz del proyecto>/logs/bitacora.jsonl  ·  python -m sie bitacora --run RUN-20261212-031554-21cf
