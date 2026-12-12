@@ -287,17 +287,17 @@ set_par(P[23], 'La coherencia se mantiene porque todos los agentes trabajan sobr
 # ------------------------------------------------------------------ 6. Resultados
 fill_table(P[25], [
     ['ATP-PARCIAL el 07/10 (ATP 380 de 600)', 'ATP-PARCIAL · ATP 380 · causa OT-2026-0107', 'Paso 3 · caso_normal.txt · '
-     'video 1:45', 'La promesa telefónica ya no se hace a ciegas: el cliente sabe que recibe 380 y cuándo llega el resto'],
-    ['PED-002 por S/ 13 287,74 (examen parcial)', '13287.74', 'Paso 4 · tabla final · video 2:10', 'El pedido se crea solo con '
+     'video 1:30', 'La promesa telefónica ya no se hace a ciegas: el cliente sabe que recibe 380 y cuándo llega el resto'],
+    ['PED-002 por S/ 13 287,74 (examen parcial)', '13287.74', 'Paso 4 · tabla final · video 1:45', 'El pedido se crea solo con '
      'una promesa aceptada'],
-    ['ENT-002: 380 · FAC-002: S/ 8 415,57, vence 24/10', '380 · 8415.57 · 2026-10-24', 'Pasos 5 y 6 · video 2:40', 'Se '
+    ['ENT-002: 380 · FAC-002: S/ 8 415,57, vence 24/10', '380 · 8415.57 · 2026-10-24', 'Pasos 5 y 6 · video 2:00', 'Se '
      'factura lo entregado con POD: la cuenta por cobrar nace con evidencia'],
-    ['FAC-002-2: S/ 4 872,17 (13 287,74 − 8 415,57)', '4872.17', 'Paso 9 · video 3:10', 'Venta completa, pero 3 días después '
+    ['FAC-002-2: S/ 4 872,17 (13 287,74 − 8 415,57)', '4872.17', 'Paso 9 · video 3:00', 'Venta completa, pero 3 días después '
      'de lo prometido'],
-    ['Pedido cobrado y cerrado', 'Dos abonos conciliados; S/ 13 287,74', 'Pasos 10 y 11 · video 3:30', 'Caja aplicada sin '
+    ['Pedido cobrado y cerrado', 'Dos abonos conciliados; S/ 13 287,74', 'Pasos 10 y 11 · video 3:15', 'Caja aplicada sin '
      'partidas abiertas'],
     ['Indicadores y recomendación del CEO', '380 de 600 a tiempo (63 %), OTIF no; S/ 4 872,17 diferidos; recomienda A',
-     'Paso 12 · informe HTML · video 4:00', 'La causa raíz es la parada; la decisión es de política, no del pedido'],
+     'Paso 12 · informe HTML · video 3:45 y 4:00', 'La causa raíz es la parada; la decisión es de política, no del pedido'],
 ])
 set_par(P[26], 'Aprobar la política para paradas planificadas de activos críticos. Opción A (recomendada por el agente CEO): '
                'producir antes 240 paquetes de stock de seguridad en cada parada de un activo A; costo de mantener ≈ S/ 16,69 '

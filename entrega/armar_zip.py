@@ -24,7 +24,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[1]
 NOMBRE = "GE703_{incremento}_Agente_G2_CocaCola.zip"
 SALIDA = RAIZ / "entrega" / "salida"
-PERMITIDOS = ("README.md", "GUIA_REVISION.md", "LICENSE", "requirements.txt", "pyproject.toml", ".env.example", "arquitectura",
+PERMITIDOS = ("README.md", "GUIA_REVISION.md", "ejecutar_caso.bat", "LICENSE", "requirements.txt", "pyproject.toml", ".env.example", "arquitectura",
               "procesos", "datos", "producto", "pruebas", "fuentes", "agentes", "entrega", "docs/antecedentes")
 CARPETAS_EXCLUIDAS = {".git", ".venv", "venv", "__pycache__", ".pytest_cache", "logs", "salida"}
 SUFIJOS_EXCLUIDOS = (".db", ".db-journal", ".sqlite", ".pyc", ".zip", ".log")
