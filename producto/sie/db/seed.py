@@ -73,10 +73,32 @@ def _normalizar_adopcion(valor: str) -> str:
     return valor
 
 
-def _filas_hasta(tabla: str, columna: str | None, regla: str, fecha: date, incluidas: dict[str, set[str]]):
+#: Columnas que identifican el documento operativo de un pedido (para `avanzar(..., excluir_pedido=...)`).
+_COLUMNAS_DEL_PEDIDO = ("id_pedido", "id_entrega", "id_factura")
+
+
+def _es_del_pedido(fila: dict[str, str], id_pedido: str | None) -> bool:
+    """True si la fila es un documento posterior al pedido (entrega, factura, salida, pago) que crean los agentes."""
+    if not id_pedido:
+        return False
+    sufijo = id_pedido.split("-", 1)[1]
+    for col in _COLUMNAS_DEL_PEDIDO:
+        valor = fila.get(col) or ""
+        if valor == id_pedido or valor in (f"ENT-{sufijo}", f"FAC-{sufijo}") or valor.startswith((f"ENT-{sufijo}-", f"FAC-{sufijo}-")):
+            return True
+    return False
+
+
+_TABLAS_POSTERIORES = {"pedidos_cab", "pedidos_det", "solicitudes_pedido", "entregas_cab", "entregas_det", "facturas_cab", "facturas_det", "movimientos_inventario", "pagos"}
+
+
+def _filas_hasta(tabla: str, columna: str | None, regla: str, fecha: date, incluidas: dict[str, set[str]],
+                 excluir_pedido: str | None = None):
     _, filas = _leer_csv(tabla)
     limite = fecha.isoformat()
     for fila in filas:
+        if tabla in _TABLAS_POSTERIORES and _es_del_pedido(fila, excluir_pedido):
+            continue
         if regla == "siempre":
             yield fila
         elif regla == "<=" and fila[columna] <= limite:
@@ -87,14 +109,14 @@ def _filas_hasta(tabla: str, columna: str | None, regla: str, fecha: date, inclu
             yield fila
 
 
-def _cargar(conn: sqlite3.Connection, fecha: date) -> int:
+def _cargar(conn: sqlite3.Connection, fecha: date, excluir_pedido: str | None = None) -> int:
     """INSERT OR IGNORE de todo lo que existía antes de `fecha`. Devuelve las filas agregadas."""
     agregadas = 0
     incluidas: dict[str, set[str]] = {}
     for tabla, columna, regla in PLAN_DE_CARGA:
         columnas, _ = _leer_csv(tabla)
         clave = columnas[0]
-        filas = list(_filas_hasta(tabla, columna, regla, fecha, incluidas))
+        filas = list(_filas_hasta(tabla, columna, regla, fecha, incluidas, excluir_pedido))
         incluidas[tabla] = {f[clave] for f in filas}
         if tabla == "clientes":
             filas = [{**f, "estado_adopcion_tuali": _normalizar_adopcion(f["estado_adopcion_tuali"])} for f in filas]
@@ -152,12 +174,14 @@ def crear_base(conn: sqlite3.Connection, corte: date) -> None:
                            f"por ejemplo {tuple(errores[0])}")
 
 
-def avanzar(conn: sqlite3.Connection, hasta: date) -> int:
+def avanzar(conn: sqlite3.Connection, hasta: date, excluir_pedido: str | None = None) -> int:
     """Agrega las filas del seed con fecha anterior a `hasta` que aún no existen (INSERT OR IGNORE).
 
-    Nunca sobrescribe lo que creó el ERP simulado (por ejemplo, PED-002). Devuelve filas agregadas.
+    Nunca sobrescribe lo que creó el ERP simulado (por ejemplo, PED-002). Con `excluir_pedido`, no carga las entregas,
+    facturas, salidas ni pagos de ese pedido: en el caso integrado los crean los agentes (examen final).
+    Devuelve filas agregadas.
     """
-    agregadas = _cargar(conn, hasta)
+    agregadas = _cargar(conn, hasta, excluir_pedido)
     _ajustar_estados(conn)
     conn.commit()
     return agregadas

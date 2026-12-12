@@ -26,6 +26,7 @@ class Sistema:
     erp: Any
     crm: Any
     agente: Any
+    agentes: dict[str, Any] | None = None
 
 
 def preparar_base(config: Config, corte: date, ruta: Any = None) -> sqlite3.Connection:
@@ -66,6 +67,20 @@ def construir_sistema(config: Config, conn: sqlite3.Connection, bitacora: Bitaco
         redactor = RedactorLLM(cliente, respaldo=redactor)
     agente = AgenteComercial(erp=erp, crm=crm, interprete=interprete, redactor=redactor,
                              bitacora=bit, modo=config.modo)
-    orquestador = Orquestador(bitacora=bit, agentes=[agente])
+    from sie.agentes.cadena_suministro import AgenteCadenaSuministro
+    from sie.agentes.ceo import AgenteCEO
+    from sie.agentes.finanzas_operativas import AgenteFinanzasOperativas
+    from sie.agentes.logistica import AgenteLogistica
+    from sie.agentes.mantenimiento import AgenteMantenimiento
+
+    redactor_proceso = None
+    if config.modo == "llm" and getattr(interprete, "cliente", None) is not None:
+        from sie.llm.redaccion_proceso import RedactorProceso
+
+        redactor_proceso = RedactorProceso(interprete.cliente)
+    otros = [cls(conn, bit, modo=config.modo, redactor=redactor_proceso)
+             for cls in (AgenteMantenimiento, AgenteCadenaSuministro, AgenteLogistica, AgenteFinanzasOperativas,
+                         AgenteCEO)]
+    orquestador = Orquestador(bitacora=bit, agentes=[agente, *otros])
     return Sistema(config=config, conn=conn, bitacora=bit, orquestador=orquestador,
-                   erp=erp, crm=crm, agente=agente)
+                   erp=erp, crm=crm, agente=agente, agentes={a.nombre: a for a in [agente, *otros]})

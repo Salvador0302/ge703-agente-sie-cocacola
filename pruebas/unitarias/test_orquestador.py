@@ -49,7 +49,7 @@ def test_agentes_futuros_quedan_registrados_como_no_implementados(tipo, agente):
 
 def test_rutas_y_agentes_previstos_son_coherentes():
     nombres = [a.nombre for a in AGENTES_PREVISTOS]
-    assert nombres == ["comercial", "cadena_suministro", "logistica", "finanzas_operativas", "ceo"]
+    assert nombres == ["comercial", "cadena_suministro", "logistica", "finanzas_operativas", "ceo", "mantenimiento"]
     assert set(RUTAS.values()) == set(nombres)
     estado = {f["agente"]: f["estado"] for f in Orquestador(BitacoraMemoria(), [AgenteFalso()]).estado()}
     assert estado["comercial"] == "implementado"
