@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Consulta de pedidos · Agente SIE · Coca-Cola / ACL</title>
+<link rel="stylesheet" href="/base.css">
+<style>
+.cab{padding:46px 0 18px;display:grid;gap:10px}
+.cab h1{font-size:clamp(36px,4.4vw,64px)}
+.barra2{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+.barra2 input{flex:1;min-width:220px;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:999px;color:var(--ink);font:inherit;padding:10px 16px}
+.cons{display:grid;grid-template-columns:420px 1fr;gap:20px;align-items:start;padding-bottom:60px}
+.lst{border:1px solid var(--line);border-radius:24px;background:var(--card);padding:10px;max-height:calc(100vh - 140px);overflow:auto;position:sticky;top:80px}
+.pe{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:12px 14px;border-radius:16px;cursor:pointer;transition:.2s;border:1px solid transparent}
+.pe:hover{background:rgba(255,255,255,.05)}.pe.on{background:rgba(255,255,255,.09);border-color:var(--line)}
+.pe .a{font-weight:800}.pe .b{color:var(--mut);font-size:12.5px;text-align:right}.pe .c{color:var(--mut);font-size:13px;grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.det{min-height:60vh}
+.cabd{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.cabd h2{margin:0;font-size:34px}
+.datos{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin:14px 0 18px}
+.datos div{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px}
+.datos b{display:block;font-size:10.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.1em;font-weight:600}
+.idl{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.alcli{border-radius:22px;padding:18px 20px;background:linear-gradient(135deg,rgba(244,0,9,.12),rgba(255,138,0,.06));border:1px solid rgba(244,63,94,.35);margin-bottom:22px}
+.alcli .tt{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#fda4af;font-weight:800;margin-bottom:6px}
+.pipe .nodo .st{min-height:18px}
+.nodo.sin{opacity:.35}
+.conv{display:grid;gap:4px;margin-top:22px}
+.msgA{display:grid;grid-template-columns:54px 1fr;gap:14px;align-items:start;cursor:pointer;padding:12px;border-radius:20px;transition:.2s;border:1px solid transparent}
+.msgA:hover{background:rgba(255,255,255,.04);border-color:var(--line)}
+.msgA .av{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;font-size:25px;background:color-mix(in srgb,var(--c) 18%,transparent);border:1px solid color-mix(in srgb,var(--c) 50%,transparent)}
+.msgA .hd{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.msgA .hd b{color:var(--c);font-size:16px}.msgA .hd small{color:var(--mut)}
+.msgA .tx{margin-top:4px;font-size:15.5px}
+.flecha{margin:0 0 0 80px;font-size:12.5px;color:#fda4af;display:flex;gap:8px;align-items:center}
+.flecha span{border:1px solid rgba(244,63,94,.35);background:rgba(244,63,94,.08);border-radius:999px;padding:3px 10px}
+.agp{border-radius:24px;padding:22px 24px;border:1px solid var(--line);background:linear-gradient(160deg,color-mix(in srgb,var(--c) 14%,transparent),rgba(255,255,255,.02) 60%);position:relative;overflow:hidden;margin-top:18px}
+.agp:before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--c)}
+.agp h3{margin:0;font-size:24px;color:var(--c)}
+.blk{border-top:1px dashed var(--line);padding-top:12px;margin-top:12px}
+.tabla{width:100%;border-collapse:collapse;font-size:13.5px;margin:8px 0 14px}.tabla th,.tabla td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+.tabla th{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+.vacio{color:var(--mut);padding:40px;text-align:center}
+@media(max-width:1100px){.cons{grid-template-columns:1fr}.lst{position:static;max-height:420px}}
+</style></head><body>
+<canvas id="fx"></canvas>
+<nav><div class="wrap"><div class="logo">SIE</div><div class="brand"><b>Consulta de pedidos</b><span>Coca-Cola · ACL · GE703 G2</span></div>
+<div class="pill"><span class="dot" id="ia-dot"></span><span id="ia-txt">Conectando…</span></div>
+<a class="navbtn" href="/">← Demo de los agentes</a><span class="yo" id="yo"></span><button class="navbtn" onclick="salir()">Salir</button></div></nav>
+<div class="wrap">
+<header class="cab">
+  <div class="eyebrow reveal">Todos los pedidos · del más reciente al más antiguo</div>
+  <h1 class="reveal">Cómo decidieron <em>los seis agentes.</em></h1>
+  <p class="lead reveal" style="font-size:18px">Cada pedido de la tienda pasó por comercial, mantenimiento, cadena de suministro, logística, finanzas y el CEO. Elija un pedido y haga clic en un agente para ver todo lo que hizo para llegar a la respuesta al cliente.</p>
+</header>
+<div class="barra2 reveal"><div class="chips" id="fil"></div><input id="q" placeholder="Buscar cliente, N° de registro o pedido…"><button class="navbtn" id="act">↻ Actualizar</button><span class="yo" id="cuenta"></span></div>
+<div class="cons"><div class="lst" id="lst"></div><div class="det" id="det"><div class="vacio panel">Elija un pedido de la lista.</div></div></div>
+</div>
+<div id="modal" class="modal"><div class="mbox"><button class="cerrar" onclick="$('#modal').classList.remove('on')">✕</button><div id="mcont"></div></div></div>
+<script src="/comun.js"></script>
+<script>
+const FIL=[["todos","Todos"],["portal","Tienda"],["ACEPTADO","Aceptados"],["PROPUESTA","Propuestas"],["NO_ACEPTADO","No aceptados"],["RECHAZADO_CLIENTE","Rechazados"],["historico","Históricos"]];
+let L=[],D=null,sel=null,fil="todos",agSel=null;
+const CL={ACEPTADO:"ok",PROPUESTA:"wait",NO_ACEPTADO:"bad",RECHAZADO_CLIENTE:"neu",HISTORICO:"neu",EN_PROCESO:"wait"};
+fetch("/api/yo").then(r=>r.json()).then(u=>{if(u.nombre)$("#yo").textContent=u.nombre});
+function pintarFil(){$("#fil").innerHTML=FIL.map(f=>`<button class="chip ${f[0]===fil?"on":""}" data-f="${f[0]}">${f[1]}</button>`).join("");$$("#fil .chip").forEach(b=>b.onclick=()=>{fil=b.dataset.f;pintarFil();lista()})}
+async function cargar(mantener){L=await api("/api/pedidos");lista();if(sel&&mantener)abrir(sel,true);else if(!sel&&L.length)abrir(L[0].id)}
+function lista(){const q=$("#q").value.trim().toLowerCase();
+const v=L.filter(p=>(fil==="todos"||(fil==="portal"&&p.origen==="portal")||(fil==="historico"&&p.origen==="historico")||p.resultado===fil)
+&&(!q||[p.id,p.cliente,p.id_pedido,p.id_cliente].join(" ").toLowerCase().includes(q)));
+$("#cuenta").textContent=`${v.length} de ${L.length} pedidos`;
+$("#lst").innerHTML=v.length?v.map(p=>`<div class="pe ${p.id===sel?"on":""}" data-id="${p.id}"><div class="a">${esc(p.id)} · ${esc(p.cliente)}</div><div class="b">${p.origen==="portal"?`${dm(p.cuando)} ${hora(p.cuando)}`:`${dm(p.cuando)}/${p.cuando.slice(0,4)}`}</div>
+<div class="c"><span class="badge ${CL[p.resultado]||"neu"}">${esc(p.resultado_texto)}</span><span>${p.cantidad??"—"} paq · ${S(p.importe)}</span>${p.origen==="portal"?`<span>🤖 ${p.agentes} pasos</span>`:""}
+${p.entregas&&p.entregas.length&&p.resultado!=="NO_ACEPTADO"&&p.resultado!=="RECHAZADO_CLIENTE"?`<span>🚚 ${p.entregas.map(e=>dm(e.fecha)).join(" + ")}</span>`:""}</div></div>`).join(""):'<div class="vacio">Sin pedidos con ese filtro.</div>';
+$$(".pe").forEach(e=>e.onclick=()=>abrir(e.dataset.id))}
+const idl=x=>x?`<span class="idl" data-id="${esc(x)}">${esc(x)}</span>`:"—";
+async function abrir(id,quieto){sel=id;$$(".pe").forEach(e=>e.classList.toggle("on",e.dataset.id===id));D=await api("/api/pedidos/"+encodeURIComponent(id));if(!quieto)agSel=null;
+if(D.origen==="historico")return historico();
+const r=D.respuesta||{};const por=a=>D.pasos.filter(p=>p.agente===a);
+let h=`<div class="panel"><div class="cabd"><h2>${esc(D.id)}</h2><span class="badge ${CL[D.resultado]||"neu"}">${esc(D.resultado_texto)}</span><span style="color:var(--mut)">${esc(D.cliente)} · ${esc(D.segmento||"")}</span></div>
+<div class="datos"><div><b>Registrado</b>${dm(D.cuando)}/${D.cuando.slice(0,4)} ${hora(D.cuando)}</div><div><b>Fecha de negocio</b>${dm(D.fecha_negocio)}/${D.fecha_negocio.slice(0,4)}</div><div><b>Canal</b>${esc(D.canal)}</div>
+<div><b>Cliente</b>${idl(D.id_cliente)}</div><div><b>Cotización (CRM)</b>${idl(D.id_cotizacion)}</div><div><b>Pedido (ERP)</b>${idl(D.id_pedido)}</div><div><b>Paquetes</b>${D.cantidad}</div><div><b>Importe</b>${S(D.importe)}</div><div><b>Asesor</b>${esc(D.asesor||"—")}</div></div>
+<table class="tabla"><thead><tr><th>Producto</th><th>Cantidad</th><th>Importe</th></tr></thead><tbody>${D.lineas.map(l=>`<tr><td>${esc(l.descripcion)}</td><td>${l.cantidad}</td><td>${S(l.importe_total)}</td></tr>`).join("")}</tbody></table>
+<div class="alcli"><div class="tt">✉ Respuesta que recibió el cliente</div><div style="font-size:17px">${esc(r.mensaje||"—")}</div>
+${r.entregas&&r.entregas.length&&!["NO_ACEPTADO","RECHAZADO_CLIENTE"].includes(D.resultado)?`<div class="chips" style="margin-top:10px">${r.entregas.map((e,j)=>`<span class="chip">🚚 Entrega ${j+1}: ${e.cantidad} paq · ${esc(e.fecha_larga)}${e.llegada?" · "+e.llegada:""}</span>`).join("")}</div>`:""}</div>
+<div class="orq"><b>Orquestador</b> · O6 comercial → mantenimiento · O7 → cadena de suministro · O8 → logística · O9 → finanzas · O10 → CEO · O11 la decisión del cliente vuelve al CEO</div>
+<div class="pipe">${AG.map(([k,n,rr,ic])=>{const ps=por(k),u=ps[ps.length-1];const st=u?(u.estado==="COMPLETADO"?"✔ ":u.estado==="ESCALADO"?"⚠ ":"● ")+u.codigo.toLowerCase().replaceAll("-"," "):"sin participación";
+return`<div class="nodo ${u?"hecho":"sin"} ${agSel===k?"act":""}" data-a="${k}" style="--c:var(--c-${k})"><div class="ic">${ic}</div><b>${n}</b><small>${rr}</small><div class="st">${esc(st)}</div></div>`}).join("")}</div>
+<p class="sub" style="font-size:14px;margin:12px 0 0">Haga clic en un agente o en un mensaje para ver todo lo que hizo.</p><div id="agp"></div>
+<h3 style="margin:26px 0 0;font-size:22px">Conversación de los agentes</h3><div class="conv">`;
+D.pasos.forEach((p,j)=>{const a=AGN[p.agente]||[p.agente,p.agente_nombre,"","•"];
+h+=`<div class="msgA" data-a="${p.agente}" style="--c:var(--c-${p.agente})"><div class="av">${a[3]}</div><div><div class="hd"><b>${esc(p.agente_nombre)}</b><span class="badge ${p.estado==="COMPLETADO"?"ok":p.estado==="ESCALADO"?"bad":"wait"}">${esc(p.codigo)}</span><small>paso ${p.n} · evento «${esc(p.tipo)}» · ${esc(p.origen)}</small></div><div class="tx">${esc(p.mensaje)}</div></div></div>`;
+(p.orquestador||[]).forEach(o=>h+=`<div class="flecha"><span>↓ ${esc(o.regla||"O")} · ${esc(o.texto)}</span></div>`)});
+if(D.resultado==="PROPUESTA")h+=`<div class="flecha"><span>⏳ O5 · esperando la decisión del cliente (acepta o rechaza en la tienda)</span></div>`;
+h+=`</div></div>`;$("#det").innerHTML=h;$$(".nodo[data-a]").forEach(n=>n.onclick=()=>verAgente(n.dataset.a));$$(".msgA").forEach(m=>m.onclick=()=>verAgente(m.dataset.a));
+$$(".idl").forEach(e=>e.onclick=()=>erp(e.dataset.id));tilt(".nodo");if(agSel)verAgente(agSel,true)}
+function regla(x,k){return`<li style="animation-delay:${k*50}ms"><span class="mk ${x.ok===true?"v":x.ok===false?"f":"n"}">${x.ok===true?"✔ ":x.ok===false?"✖ ":""}${esc(x.paso.split(" ")[0])}</span><div><span class="quien">${esc(x.agente_nombre)}</span>${esc(x.paso.includes(" ")&&x.ok!==null?x.paso.split(" ").slice(1).join(" ")+": ":"")}${esc(x.texto)}${x.escalado_a?` <b style="color:#fcd34d">→ ${esc(x.escalado_a)}</b>`:""}</div></li>`}
+function verAgente(a,quieto){agSel=a;$$(".nodo[data-a]").forEach(n=>n.classList.toggle("act",n.dataset.a===a));const ps=D.pasos.filter(p=>p.agente===a);const ag=AGN[a];
+let h=`<div class="agp" style="--c:var(--c-${a})"><h3>${ag[3]} ${ag[1]}</h3><div class="sub" style="font-size:14px;margin:4px 0 0">${ps.length?`${ps.length} intervención${ps.length>1?"es":""} en este pedido`:"No participó en este pedido."}</div>`;
+ps.forEach(p=>{h+=`<div class="blk"><div class="hd" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="num" style="background:var(--c)">Paso ${p.n}</span><span class="badge ${p.estado==="COMPLETADO"?"ok":p.estado==="ESCALADO"?"bad":"wait"}">${esc(p.estado)} · ${esc(p.codigo)}</span><small style="color:var(--mut)">evento «${esc(p.tipo)}» · ${esc(p.origen)} · fecha de negocio ${dm(p.fecha)}</small></div>
+<p class="msg">${esc(p.mensaje)}</p>${p.interpretacion?`<div class="ia"><div class="tt">✦ Interpretación del pedido · ${esc(p.interpretacion.modo)}</div>${esc(p.interpretacion.texto)}${p.interpretacion.herramientas?.length?`<div class="tools">${p.interpretacion.herramientas.map(t=>`<span>${esc(t)}</span>`).join("")}</div>`:""}</div>`:""}
+<ul class="reglas">${p.reglas.map(regla).join("")}</ul>${p.escalamiento?`<div class="decide"><b>● Escalado a: ${esc(p.escalamiento.responsable)}</b><div>${esc(p.escalamiento.causa)}</div><div style="color:var(--mut);font-size:13px">${esc(p.escalamiento.id)}</div></div>`:""}
+${(p.orquestador||[]).map(o=>`<div class="flecha" style="margin:10px 0 0"><span>↓ ${esc(o.regla||"O")} · ${esc(o.texto)}</span></div>`).join("")}</div>`});
+h+=`</div>`;$("#agp").innerHTML=h;if(!quieto)$("#agp").scrollIntoView({behavior:"smooth",block:"nearest"})}
+function kv(o){return'<div class="kv">'+Object.entries(o).filter(([k,v])=>v!==null&&v!=="").map(([k,v])=>`<div><b>${esc(k)}</b>${esc(v)}</div>`).join("")+"</div>"}
+async function erp(id){const r=await api("/api/portal/buscar?id="+encodeURIComponent(id)).catch(e=>({error:e.message}));
+$("#mcont").innerHTML=`<h2 style="font-size:28px">${esc(id)}</h2>`+(r.error?`<p class="sub">${esc(r.error)}</p>`:`<p class="sub" style="font-size:15px">Tabla <b>${esc(r.tabla)}</b> de la base del portal (ERP/CRM simulado)</p>`+r.filas.map(kv).join("")+(r.detalle?.length?"<h3>Detalle</h3>"+r.detalle.map(kv).join(""):""));$("#modal").classList.add("on")}
+function historico(){const p=D.pedido;
+$("#det").innerHTML=`<div class="panel"><div class="cabd"><h2>${esc(D.id)}</h2><span class="badge neu">${esc(D.resultado_texto)}</span><span style="color:var(--mut)">${esc(D.cliente)}</span></div>
+<p class="sub" style="font-size:15px;margin-top:10px">Pedido histórico del modelo del examen parcial: ya estaba en el ERP al ${dm("2026-10-07")}/2026 y no pasó por la tienda, así que no tiene conversación de agentes. El caso PED-002 completo se ve en la demo.</p>
+<div class="datos"><div><b>Confirmado</b>${esc(p.fecha_confirmacion)}</div><div><b>Prometido</b>${esc(p.fecha_prometida||"—")}</div><div><b>Cotización</b>${idl(p.id_cotizacion)}</div><div><b>Estado</b>${esc(p.estado_pedido)}</div><div><b>Importe</b>${S(p.importe_total)}</div><div><b>Crédito</b>${esc(p.resultado_credito||"—")}</div></div>
+<h3>Líneas</h3><table class="tabla"><thead><tr><th>Producto</th><th>Cantidad</th><th>Precio</th><th>Importe</th></tr></thead><tbody>${D.lineas.map(l=>`<tr><td>${esc(l.id_producto)}</td><td>${l.cantidad}</td><td>${S(l.precio_unitario)}</td><td>${S(l.importe_total)}</td></tr>`).join("")}</tbody></table>
+<h3>Entregas</h3>${D.entregas.length?`<table class="tabla"><tbody>${D.entregas.map(e=>`<tr><td>${idl(e.id_entrega)}</td><td>${esc(e.fecha_entrega)}</td><td>${esc(e.estado_entrega)}</td><td>${esc(e.prueba_entrega||"")}</td></tr>`).join("")}</tbody></table>`:'<p class="sub">Sin entregas al 07/10.</p>'}
+<h3>Facturas</h3>${D.facturas.length?`<table class="tabla"><tbody>${D.facturas.map(f=>`<tr><td>${idl(f.id_factura)}</td><td>${esc(f.numero_documento)}</td><td>${esc(f.fecha_emision)}</td><td>${S(f.importe_total)}</td></tr>`).join("")}</tbody></table>`:'<p class="sub">Sin facturas al 07/10.</p>'}</div>`;
+$$(".idl").forEach(e=>e.onclick=()=>erp(e.dataset.id))}
+$("#q").oninput=lista;$("#act").onclick=()=>cargar(true);addEventListener("keydown",e=>{if(e.key==="Escape")$("#modal").classList.remove("on")});
+pintarFil();revelar();iaPill();cargar().catch(e=>toast(e.message));setInterval(()=>{if(!document.hidden)api("/api/pedidos").then(n=>{if(n.length!==L.length||JSON.stringify(n.map(x=>x.resultado))!==JSON.stringify(L.map(x=>x.resultado))){L=n;lista();if(sel)abrir(sel,true)}}).catch(()=>{})},8000);
+</script></body></html>

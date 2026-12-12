@@ -41,7 +41,7 @@ def soles(valor) -> str:
 
 class AgenteFinanzasOperativas(AgenteProceso):
     nombre = "finanzas_operativas"
-    tipos_evento = frozenset({"factura", "cobro", "conciliacion", "pago_proveedor"})
+    tipos_evento = frozenset({"factura", "cobro", "conciliacion", "pago_proveedor", "revision_credito"})
     responsable = "Facturación"
 
     # ----------------------------------------------------------------------- consultas
@@ -236,3 +236,88 @@ class AgenteFinanzasOperativas(AgenteProceso):
         return self._cerrar(evento, EstadoResultado.COMPLETADO, mensaje, codigo="ABONO-CONCILIADO", ids=ids,
                             siguientes=siguientes,
                             hechos={"importe": str(importe), "atraso_dias": atraso, "cobrado_pedido": str(cobrado)})
+
+    # ----------------------------------------------------------------------- pedido del portal (O9 → O10)
+
+    def pedidos_abiertos(self, id_cliente: str, excluir: str | None = None) -> Decimal:
+        """Importe de pedidos del cliente confirmados y aún no facturados (compromete su crédito)."""
+        fila = self.conn.execute(
+            """
+            SELECT COALESCE(SUM(p.importe_total - COALESCE((SELECT SUM(f.importe_total) FROM facturas_cab f
+                   WHERE f.id_pedido = p.id_pedido AND f.estado_factura <> 'Anulada'), 0)), 0)
+            FROM pedidos_cab p JOIN direcciones d ON d.id_direccion = p.id_direccion_entrega
+            WHERE d.id_cliente = ? AND COALESCE(p.estado_pedido, '') NOT IN ('Cerrado', 'Anulado') AND p.id_pedido <> ?
+            """, (id_cliente, excluir or "")).fetchone()[0]
+        return importes.redondear(Decimal(str(fila)))
+
+    def _revision_credito(self, evento: Evento) -> ResultadoAgente:
+        """Crédito del cliente y facturas que generará cada entrega.
+
+        F8 · Condición de pago: contado (se cobra contra entrega) o crédito con exposición (por cobrar + pedidos abiertos
+             + este pedido) ≤ límite; desde el 80 % del límite se avisa a Créditos y Cobranzas. Crédito Bloqueado o
+             cliente pendiente de alta: no se puede vender.
+        F9 · Una factura por entrega con POD (F1): importe proporcional a los paquetes del tramo; vence en la fecha de
+             entrega + días de crédito.
+        """
+        from sie.agentes.expediente import a_fecha, expediente, ids_base, siguiente_portal, tramos
+
+        exp = expediente(evento)
+        ids = ids_base(exp)
+        cli = self.conn.execute("SELECT * FROM clientes WHERE id_cliente = ?", (exp.get("id_cliente"),)).fetchone()
+        total = importes.redondear(Decimal(str(exp.get("importe_total") or 0)))
+        id_pedido = (exp.get("comercial") or {}).get("id_pedido")
+        self._log(evento, "recibir consulta", f"pedido por {soles(total)} · cliente {exp.get('id_cliente')} · "
+                  f"{len(tramos(exp))} entrega(s) planificadas", ids=ids)
+        dias = int(cli["condicion_pago_dias"] or 0) if cli else 0
+        estado_credito = cli["estado_credito"] if cli else "Sin cliente"
+        alerta = False
+        if cli is None or cli["estado_sincronizacion"] != "Sincronizado" or estado_credito == "Pendiente":
+            ok, codigo = False, "CLIENTE-PENDIENTE"
+            texto = "el alta del cliente está pendiente de validación: no se le puede facturar todavía"
+        elif estado_credito == "Bloqueado":
+            ok, codigo = False, "CREDITO-BLOQUEADO"
+            texto = f"crédito Bloqueado (límite {soles(cli['limite_credito'])}): Créditos y Cobranzas debe revisarlo"
+        elif dias == 0:
+            ok, codigo = True, "CONTADO"
+            texto = "venta al contado: se cobra contra entrega, sin exposición de crédito"
+        else:
+            limite = importes.redondear(Decimal(str(cli["limite_credito"] or 0)))
+            por_cobrar = self.saldo_cliente(cli["id_cliente"])
+            abiertos = self.pedidos_abiertos(cli["id_cliente"], excluir=id_pedido)
+            exposicion = por_cobrar + abiertos + total
+            uso = float(exposicion / limite) if limite else 1.0
+            ok = exposicion <= limite
+            alerta = ok and uso >= UMBRAL_EXPOSICION_CREDITO
+            codigo = "CREDITO-ALERTA" if alerta else ("CREDITO-CONFORME" if ok else "CREDITO-EXCEDIDO")
+            texto = (f"por cobrar {soles(por_cobrar)} + pedidos abiertos {soles(abiertos)} + este pedido {soles(total)} "
+                     f"= {soles(exposicion)} de {soles(limite)} ({uso:.0%}); crédito a {dias} días")
+        self._regla(evento, "F8", "condición de pago y crédito", ok, texto, ids=ids)
+        if alerta:
+            self._log(evento, "F8 alerta de exposición", f"uso ≥ {UMBRAL_EXPOSICION_CREDITO:.0%}: aviso a Créditos y "
+                      "Cobranzas (no bloquea)", regla="F8", ids=ids, escalado_a="Créditos y Cobranzas")
+        facturas = []
+        lista = tramos(exp)
+        cantidad = sum(int(t["cantidad"]) for t in lista) or 1
+        acumulado = Decimal("0")
+        for n, t in enumerate(lista, 1):
+            importe = total - acumulado if n == len(lista) else importes.redondear(total * int(t["cantidad"]) / cantidad)
+            acumulado += importe
+            entrega = a_fecha(t["fecha"])
+            vence = entrega + timedelta(days=dias)
+            facturas.append({"tramo": n, "cantidad": int(t["cantidad"]), "importe": str(importe),
+                             "emision": entrega.isoformat(), "vencimiento": vence.isoformat()})
+            self._log(evento, "F9 factura por entrega",
+                      f"tramo {n}: {t['cantidad']} paq → factura de {soles(importe)} al entregar con POD el "
+                      f"{entrega:%d/%m}; " + ("se cobra contra entrega" if dias == 0 else f"vence el {vence:%d/%m}"),
+                      regla="F9", ids=ids)
+        exp["credito"] = {"codigo": codigo, "ok": ok, "condicion_dias": dias, "estado_credito": estado_credito,
+                          "facturas": facturas, "detalle": texto}
+        if ok:
+            mensaje = (("Venta al contado" if dias == 0 else f"Crédito conforme a {dias} días")
+                       + (f"; {len(facturas)} factura(s) por entrega por {soles(total)} en total" if facturas else "")
+                       + (". Aviso a Créditos por exposición alta" if alerta else "") + ". Lo paso al CEO.")
+        else:
+            mensaje = f"No se puede vender a crédito: {texto}. Lo paso al CEO."
+        return self._cerrar(evento, EstadoResultado.COMPLETADO, mensaje, codigo=codigo, ids=ids,
+                            siguientes=[siguiente_portal("respuesta_cliente", evento.fecha_negocio, exp)],
+                            hechos={"total": str(total), "condicion_dias": dias})

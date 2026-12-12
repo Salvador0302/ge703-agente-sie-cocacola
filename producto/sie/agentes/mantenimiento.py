@@ -18,7 +18,7 @@ Responsable humano: Jefe de mantenimiento de planta (supuesto).
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from sie.agentes.base import EstadoResultado, Evento, ResultadoAgente
 from sie.agentes.proceso import AgenteProceso, siguiente
@@ -27,7 +27,7 @@ from sie.supuestos import LEAD_TIME_REPOSICION
 
 class AgenteMantenimiento(AgenteProceso):
     nombre = "mantenimiento"
-    tipos_evento = frozenset({"orden_trabajo"})
+    tipos_evento = frozenset({"orden_trabajo", "revision_capacidad"})
     responsable = "Jefe de mantenimiento de planta"
 
     def _orden_trabajo(self, evento: Evento) -> ResultadoAgente:
@@ -93,3 +93,76 @@ class AgenteMantenimiento(AgenteProceso):
                       if afectadas else "No afecta reposiciones planificadas."))
         return self._cerrar(evento, EstadoResultado.COMPLETADO, mensaje, codigo="IMPACTO-CAPACIDAD",
                             ids={**ids, "id_producto": producto}, siguientes=siguientes, hechos=hechos)
+
+    # ----------------------------------------------------------------------- pedido del portal (O6 → O7)
+
+    def _revision_capacidad(self, evento: Evento) -> ResultadoAgente:
+        """¿Alguna parada de mantenimiento afecta la producción o el abastecimiento de los productos del pedido?
+
+        M5 · Una OT afecta al pedido si el activo produce uno de sus productos y su efecto (fin de la parada + lead
+        time de reposición) llega a la fecha del pedido, o si empieza antes de la última entrega prometida.
+        M2 y M4 se reportan para cada parada que afecta (capacidad perdida y criticidad del activo).
+        """
+        from sie.agentes.expediente import a_fecha, expediente, ids_base, siguiente_portal, tramos
+
+        exp = expediente(evento)
+        ids = ids_base(exp)
+        productos = [l["id_producto"] for l in exp.get("lineas", [])]
+        fecha = evento.fecha_negocio
+        ultima = max((a_fecha(t["fecha"]) for t in tramos(exp)), default=fecha + timedelta(days=7))
+        self._log(evento, "recibir consulta",
+                  f"pedido de {exp.get('cliente', exp.get('id_cliente'))}: {', '.join(productos)} · revisar paradas "
+                  f"entre {fecha:%d/%m} y {ultima:%d/%m}", ids=ids)
+        marcas = ", ".join("?" for _ in productos) or "''"
+        ots = self.conn.execute(
+            f"SELECT o.*, a.nombre AS activo, a.criticidad, a.capacidad_paq_dia, a.id_producto_principal "
+            f"FROM ordenes_trabajo o JOIN activos a ON a.id_activo = o.id_activo "
+            f"WHERE a.id_producto_principal IN ({marcas}) ORDER BY o.inicio", productos).fetchall()
+        paradas = []
+        for ot in ots:
+            inicio, fin = datetime.fromisoformat(ot["inicio"]), datetime.fromisoformat(ot["fin"])
+            efecto_hasta = (fin + LEAD_TIME_REPOSICION).date()
+            if efecto_hasta < fecha or inicio.date() > ultima:
+                continue
+            capacidad, horas = int(ot["capacidad_paq_dia"] or 0), int(ot["horas_parada"] or 0)
+            reps = self.conn.execute(
+                "SELECT id_reposicion, cantidad, fecha_plan_original, fecha_reprogramada FROM plan_reposicion "
+                "WHERE id_ot_causa = ?", (ot["id_ot"],)).fetchall()
+            paradas.append({"id_ot": ot["id_ot"], "id_activo": ot["id_activo"], "activo": ot["activo"],
+                            "tipo": ot["tipo"], "inicio": ot["inicio"], "fin": ot["fin"], "horas": horas,
+                            "criticidad": ot["criticidad"], "id_producto": ot["id_producto_principal"],
+                            "paquetes_perdidos": capacidad * horas // 24, "efecto_hasta": efecto_hasta.isoformat(),
+                            "reposiciones": [dict(r) for r in reps]})
+        afecta = bool(paradas)
+        self._regla(evento, "M5", "paradas que afectan el pedido", not afecta,
+                    "; ".join(f"{p['id_ot']} en {p['id_activo']} ({p['horas']} h, {p['inicio'][8:10]}/{p['inicio'][5:7]} a "
+                              f"{p['fin'][8:10]}/{p['fin'][5:7]}) afecta a {p['id_producto']} hasta el "
+                              f"{p['efecto_hasta'][8:10]}/{p['efecto_hasta'][5:7]}" for p in paradas)
+                    or f"ninguna OT afecta a {', '.join(productos)} en el horizonte del pedido", ids=ids)
+        for p in paradas:
+            self._log(evento, "M2 capacidad perdida", f"{p['paquetes_perdidos']} paquetes de {p['id_producto']} sin producir por {p['id_ot']}",
+                      regla="M2", ids={**ids, "id_ot": p["id_ot"]})
+            for r in p["reposiciones"]:
+                movida = bool(r["fecha_reprogramada"]) and r["fecha_reprogramada"] != r["fecha_plan_original"]
+                self._log(evento, "M3 reposición afectada", f"{r['id_reposicion']} ({r['cantidad']} paq) prevista el {r['fecha_plan_original'][8:10]}/"
+                            f"{r['fecha_plan_original'][5:7]}" + (f", llega el {r['fecha_reprogramada'][8:10]}/"
+                                                                  f"{r['fecha_reprogramada'][5:7]}" if movida else ""),
+                          regla="M3", ids={**ids, "id_reposicion": r["id_reposicion"]})
+            self._log(evento, "M4 criticidad del activo", f"{p['id_activo']} criticidad {p['criticidad']}"
+                      + (": Planeamiento CD ya tiene el aviso prioritario" if p["criticidad"] == "A" else ""),
+                      regla="M4", ids=ids)
+        exp["mantenimiento"] = {"codigo": "PARADA-AFECTA" if afecta else "SIN-PARADAS", "paradas": paradas}
+        if afecta:
+            p = paradas[0]
+            mensaje = (f"La OT {p['id_ot']} ({p['tipo'].split(':')[0].lower()}) detuvo {p['id_activo']} {p['horas']} h "
+                       f"y dejó {p['paquetes_perdidos']} paquetes de {p['id_producto']} sin producir; su efecto en el "
+                       f"abastecimiento dura hasta el {a_fecha(p['efecto_hasta']):%d/%m}. Pido a cadena de suministro que "
+                       f"confirme si el stock del CD alcanza para este pedido.")
+        else:
+            mensaje = ("Ninguna parada de mantenimiento afecta a los productos de este pedido. "
+                       "Lo paso a cadena de suministro.")
+        return self._cerrar(evento, EstadoResultado.COMPLETADO, mensaje,
+                            codigo=exp["mantenimiento"]["codigo"], ids=ids,
+                            siguientes=[siguiente_portal("revision_abastecimiento", fecha, exp)],
+                            hechos={"paradas": [p["id_ot"] for p in paradas],
+                                    "paquetes_perdidos": sum(p["paquetes_perdidos"] for p in paradas)})

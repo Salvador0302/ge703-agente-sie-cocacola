@@ -271,6 +271,24 @@ def cmd_caso(args: argparse.Namespace, config: Config) -> int:
     return SALIDA_OK if conformes == len(filas) else SALIDA_FALLA
 
 
+def cmd_portal(args: argparse.Namespace, config: Config) -> int:
+    from sie.portal import base, tienda
+
+    if args.reiniciar:
+        respaldo = base.reiniciar()
+        print(f"Base del portal reiniciada{f'; respaldo en {respaldo}' if respaldo else ' (no existía)'}.")
+    conn = base.abrir()
+    print(f"Base del portal: {base.RUTA_PORTAL} · fecha de negocio {tienda.fecha_negocio():%d/%m/%Y}")
+    print(f"Cuentas (clientes con clave {base.CLAVE_CLIENTES}, internos con clave {base.CLAVE_INTERNOS}):")
+    for u in conn.execute("SELECT usuario, nombre, rol, id_cliente FROM usuarios ORDER BY rol DESC, usuario"):
+        print(f"  {u['usuario']:<11} {u['rol']:<8} {u['nombre']}" + (f" ({u['id_cliente']})" if u["id_cliente"] else ""))
+    pedidos = [p for p in tienda.listar_pedidos(conn) if p["origen"] == "portal"]
+    print(f"Pedidos hechos en la tienda: {len(pedidos)}")
+    for p in pedidos[:10]:
+        print(f"  {p['id']} · {p['cuando']} · {p['cliente']} · {p['cantidad']} paq · {p['resultado_texto']}")
+    return SALIDA_OK
+
+
 def cmd_web(args: argparse.Namespace, config: Config) -> int:
     from sie.web.servidor import servir
 
@@ -487,6 +505,10 @@ def _parser() -> argparse.ArgumentParser:
     w.add_argument("--puerto", type=int, default=8765)
     w.add_argument("--sin-abrir", action="store_true")
     w.set_defaults(funcion=cmd_web)
+
+    pt = sub.add_parser("portal", help="base del portal (tienda de clientes): cuentas de prueba, pedidos y reinicio")
+    pt.add_argument("--reiniciar", action="store_true", help="respalda y borra la base del portal (se recrea al abrir)")
+    pt.set_defaults(funcion=cmd_portal)
 
     c = sub.add_parser("caso", help="caso integrado del examen final: seis agentes coordinados por el orquestador")
     c.add_argument("--variante", choices=("normal", "sin-pod", "abono-sin-referencia", "rechaza"), default="normal")

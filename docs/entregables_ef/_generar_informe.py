@@ -103,7 +103,7 @@ fill_kv(P[4], [
     'De la parada de la llenadora al cobro · pedido PED-002 de Comercial Los Olivos (CLI-002)',
     'GE703_EF_Video_G2_CocaCola.mp4 · GE703_EF_Agentes_G2_CocaCola.zip · repositorio '
     'github.com/Salvador0302/ge703-agente-sie-cocacola (rama examen-final)',
-    'Agente SIE 5.0.0 · 18/12/2026 · continuidad con PC1, PC2, EP v3.0 y PC3',
+    'Agente SIE 5.1.0 · 18/12/2026 · continuidad con PC1, PC2, EP v3.0 y PC3',
 ])
 
 # ------------------------------------------------------------------ 1. Problema

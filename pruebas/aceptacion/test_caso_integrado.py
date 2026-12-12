@@ -62,7 +62,7 @@ def test_el_orquestador_deja_la_continuidad_en_la_bitacora(normal):
     _, bit, _ = normal
     reglas = {e.regla for e in bit.entradas if e.agente == "orquestador" and e.paso == "continuidad"}
     assert reglas == {"O1", "O2", "O3", "O4", "O5"}
-    assert {r.regla for r in CONTINUIDAD} == reglas
+    assert {r.regla for r in CONTINUIDAD if int(r.regla[1:]) <= 5} == reglas  # O6–O11: pedido del portal
 
 
 def test_el_caso_termina_esperando_la_decision_gerencial(normal):

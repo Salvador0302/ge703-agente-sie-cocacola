@@ -24,10 +24,10 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[1]
 NOMBRE = "GE703_{incremento}_Agente_G2_CocaCola.zip"
 SALIDA = RAIZ / "entrega" / "salida"
-PERMITIDOS = ("README.md", "GUIA_REVISION.md", "ejecutar_caso.bat", "abrir_app.bat", "LICENSE", "requirements.txt", "pyproject.toml", ".env.example", "arquitectura",
+PERMITIDOS = ("README.md", "GUIA_REVISION.md", "ejecutar_caso.bat", "abrir_app.bat", "reiniciar_portal.bat", "LICENSE", "requirements.txt", "pyproject.toml", ".env.example", "arquitectura",
               "procesos", "datos", "producto", "pruebas", "fuentes", "agentes", "entrega", "docs/antecedentes")
 CARPETAS_EXCLUIDAS = {".git", ".venv", "venv", "__pycache__", ".pytest_cache", "logs", "salida"}
-SUFIJOS_EXCLUIDOS = (".db", ".db-journal", ".sqlite", ".pyc", ".zip", ".log")
+SUFIJOS_EXCLUIDOS = (".db", ".db-journal", ".sqlite", ".sqlite3", ".pyc", ".zip", ".log")
 NOMBRES_EXCLUIDOS = {".env", "secrets.toml"}
 LARGO_MAXIMO = 150
 #: Forma de una API key real de Anthropic (el prefijo se arma por partes para no marcarse a sí mismo).

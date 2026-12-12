@@ -53,6 +53,12 @@ RUTAS: dict[str, str] = {
     "decision_gerencial": "ceo",
     "orden_trabajo": "mantenimiento",
     "recepcion": "cadena_suministro",
+    # Consulta de un pedido del portal (cliente en la tienda): cada agente aporta su parte de la respuesta.
+    "revision_capacidad": "mantenimiento",
+    "revision_abastecimiento": "cadena_suministro",
+    "plan_despacho": "logistica",
+    "revision_credito": "finanzas_operativas",
+    "respuesta_cliente": "ceo",
 }
 
 
@@ -77,6 +83,19 @@ CONTINUIDAD: tuple[ReglaContinuidad, ...] = (
                      "El pedido cobrado completo cierra el caso y pasa al agente CEO"),
     ReglaContinuidad("O5", "*", "decision_humana",
                      "Si un agente espera a una persona, el caso se pausa hasta que esa persona decide"),
+    # Pedido del portal: los seis agentes revisan el pedido antes de responder al cliente.
+    ReglaContinuidad("O6", "comercial", "revision_capacidad",
+                     "Pedido del portal: comercial pide a mantenimiento revisar paradas que afecten a los productos"),
+    ReglaContinuidad("O7", "mantenimiento", "revision_abastecimiento",
+                     "Mantenimiento pasa su diagnóstico a cadena de suministro, que revisa stock y reposiciones"),
+    ReglaContinuidad("O8", "cadena_suministro", "plan_despacho",
+                     "Cadena de suministro confirma de dónde sale cada paquete; logística planifica el despacho"),
+    ReglaContinuidad("O9", "logistica", "revision_credito",
+                     "Logística pasa el plan de entregas a finanzas, que revisa crédito, facturas y vencimientos"),
+    ReglaContinuidad("O10", "finanzas_operativas", "respuesta_cliente",
+                     "Finanzas pasa su revisión al CEO, que consolida a las seis áreas y responde al cliente"),
+    ReglaContinuidad("O11", "comercial", "respuesta_cliente",
+                     "La decisión del cliente sobre una propuesta vuelve al CEO para la respuesta final"),
 )
 
 
@@ -152,7 +171,8 @@ class Orquestador:
     def recorrer(self, externos: list[Evento], decisor: Callable[[ResultadoAgente], Evento | None] | None = None,
                  antes_de: Callable[[date], None] | None = None,
                  complementos: dict[str, dict[str, Any]] | None = None,
-                 al_resultado: Callable[[ResultadoAgente], list[Evento]] | None = None) -> ResultadoCaso:
+                 al_resultado: Callable[[ResultadoAgente], list[Evento]] | None = None,
+                 programar_entregas: bool = True) -> ResultadoCaso:
         """Ejecuta un caso completo: eventos externos + los que proponen los agentes, en orden de fecha de negocio.
 
         - `externos`: eventos que llegan de fuera (una OT que empieza, una llamada, un lote que llega, un abono).
@@ -167,6 +187,8 @@ class Orquestador:
           "*#1" (tramo 1 de cualquier pedido) y "*".
         - `al_resultado(r)`: eventos externos que provoca un resultado (p. ej., el banco simulado paga una factura
           emitida en su vencimiento). Se usa en el caso libre.
+        - `programar_entregas=False`: no aplica O2 (pedido del portal: se responde al cliente sin ejecutar aún las
+          entregas, que ocurren en su fecha).
         """
         run_id = externos[0].run_id if externos else ""
         caso = ResultadoCaso(run_id=run_id)
@@ -196,7 +218,8 @@ class Orquestador:
                 self._log_continuidad(ev, f"{r.agente} → {destino} · {prop['tipo']} el {prop['fecha']}", regla, run_id)
                 poner(Evento(tipo=prop["tipo"], fecha_negocio=date.fromisoformat(prop["fecha"]), datos=dict(prop["datos"]),
                              origen=f"orquestador:{regla.regla}"), int(prop.get("prioridad", 50)), f"orquestador:{regla.regla}")
-            if r.agente == "comercial" and r.codigo in ("OK-ACEPTADO", "OK-PROMESA-ALT") and r.ids.get("id_pedido"):
+            if programar_entregas and r.agente == "comercial" and r.codigo in ("OK-ACEPTADO", "OK-PROMESA-ALT") \
+                    and r.ids.get("id_pedido"):
                 regla = regla_continuidad("comercial", "entrega")
                 for tramo in self._tramos_del_pedido(r):
                     self._log_continuidad(ev, f"comercial → logistica · entrega de {r.ids['id_pedido']} tramo "

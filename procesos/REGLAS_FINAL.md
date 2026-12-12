@@ -78,3 +78,30 @@ Sin cambios desde la PC3: C1–C5 en el ERP; el 07/10 C5 falla (ATP 380 de 600) 
 | `sin-pod` | El tramo 2 llega sin POD firmado | L4 escala; F1 bloquea FAC-002-2 (S/ 4 872,17 sin facturar) | Supervisor de distribución (POD) y Facturación |
 | `abono-sin-referencia` | El abono del 27/10 llega sin referencia | F6 no lo aplica; propone FAC-002-2 como candidata por importe | Tesorería |
 | `rechaza` | El cliente rechaza 380 + 220 | No hay pedido, entregas ni facturas; los abonos no se esperan | Preventista 2 con el cliente |
+
+## Pedido desde la tienda del cliente (portal) · O6–O11
+
+Cuando un cliente confirma su carrito en la tienda (app web, cuenta de cliente), el CRM genera una cotización aceptada del canal TUALI y el pedido entra al orquestador. Los seis agentes lo revisan **antes** de responderle; cada uno agrega su parte a un expediente (solo IDs, cantidades, fechas e importes) y lo pasa al siguiente. La entrega, la factura y el cobro reales ocurren después, en sus fechas (O2–O4).
+
+| ID | Regla | Qué decide |
+|---|---|---|
+| O6 | comercial → mantenimiento (`revision_capacidad`) | Todo pedido del portal se consulta a mantenimiento, aunque el ERP lo haya aceptado o rechazado |
+| O7 | mantenimiento → cadena de suministro (`revision_abastecimiento`) | |
+| O8 | cadena de suministro → logística (`plan_despacho`) | |
+| O9 | logística → finanzas operativas (`revision_credito`) | |
+| O10 | finanzas operativas → CEO (`respuesta_cliente`) | El CEO consolida y responde al cliente |
+| O11 | comercial → CEO (`respuesta_cliente`) | La decisión del cliente sobre una propuesta (EV-05 al ERP) vuelve al CEO para la respuesta final |
+| M5 | Una OT afecta al pedido si el activo produce uno de sus productos y su efecto (fin + 5 días de reposición) llega a la fecha del pedido, o si empieza antes de la última entrega | OT-2026-0107 afecta a PRD-001 hasta el 12/10; informa M2 (paquetes perdidos), M3 (reposición movida) y M4 (criticidad) |
+| S6 | Stock del CD: físico − reservado por otros pedidos (incluidos los confirmados hoy) ≥ cantidad pedida | 402 − 22 = 380 para el primer pedido de PRD-001 del 07/10 |
+| S7 | Saldo respaldado: si falta stock, la próxima reposición debe tener cupo libre = cantidad − lo que otros pedidos ya esperan de ella | Tras confirmar los 600 de Los Olivos, REP-2026-041 solo tiene 20 libres: 25 más no se ofrecen |
+| L2 | Ventana del cliente: salida 06:30 + tránsito (si llega antes de abrir, espera) y la descarga termina dentro de la ventana | Lun-Sáb 08:00-13:00 → llega 08:00, termina 08:40 |
+| L3 | Viajes del día = ⌈paquetes ÷ 400⌉ ≤ 3 camiones (también al despachar) | 600 paquetes en un día salen en 2 viajes |
+| L1 | Origen de cada tramo: stock del CD o la reposición que confirmó cadena | |
+| F8 | Condición de pago: contado, o exposición (por cobrar + pedidos abiertos + este pedido) ≤ límite; desde el 80 % se avisa a Créditos; Bloqueado o alta pendiente no venden | Los Olivos: S/ 13 721,04 de S/ 20 000 (69 %) |
+| F9 | Una factura por entrega con POD; importe proporcional a los paquetes del tramo; vence en la entrega + días de crédito | Los Olivos: 380 → S/ 8 689,99; 220 → S/ 5 031,05 (vence el 27/10) |
+| K6 | Solo el ERP crea pedidos (ADR-003): si hay pedido, se confirma con sus fechas | |
+| K7 | Para ofrecer una propuesta en tramos, saldo respaldado (S7), despacho cumplible (L2/L3) y crédito conforme (F8) | Si no, no se ofrece y se cierra el escalamiento con la causa |
+| K8 | La propuesta cubre todo lo pedido (Σ tramos = cantidad) | No se promete lo que no tiene respaldo |
+| K9 | Respuesta al cliente: ACEPTADO (fecha y hora), PROPUESTA (el cliente acepta o rechaza), NO ACEPTADO (motivo simple y su asesor) o RECHAZADO POR EL CLIENTE; sin IDs ni códigos internos | |
+
+Supuestos del portal (`supuestos.py`): fecha de negocio simulada 07/10/2026 (el día del caso del EP), descuento estándar 5 % dentro del máximo sin aprobación, reposición didáctica de 240 paquetes a los 5 días para los SKU sin ingreso planificado (REP-SIM-…), 3 camiones por día.

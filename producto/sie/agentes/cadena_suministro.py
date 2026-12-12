@@ -54,7 +54,7 @@ def pendientes_de_entrega(conn, id_producto: str) -> list[dict]:
 
 class AgenteCadenaSuministro(AgenteProceso):
     nombre = "cadena_suministro"
-    tipos_evento = frozenset({"reposicion", "recepcion", "abastecimiento", "inventario"})
+    tipos_evento = frozenset({"reposicion", "recepcion", "abastecimiento", "inventario", "revision_abastecimiento"})
     responsable = "Planeamiento CD"
 
     # ----------------------------------------------------------------------- reposición afectada por una OT
@@ -150,3 +150,76 @@ class AgenteCadenaSuministro(AgenteProceso):
                             ids={**ids, "id_movimiento": id_mov},
                             hechos={"recibido": int(recibida), "fisico": fisico,
                                     "cubiertos": [p["id_pedido"] for p in cubiertos]})
+
+    # ----------------------------------------------------------------------- pedido del portal (O7 → O8)
+
+    def _revision_abastecimiento(self, evento: Evento) -> ResultadoAgente:
+        """¿De dónde sale cada paquete del pedido?
+
+        S6 · Stock del CD: disponible antes del pedido = físico − lo reservado por otros pedidos ≥ cantidad pedida.
+        S7 · Saldo respaldado: si falta stock, la próxima reposición del plan debe tener cupo libre para el saldo.
+             Cupo libre = cantidad de la reposición − lo que otros pedidos ya esperan de ella (reservado − físico).
+        """
+        from sie.agentes.expediente import expediente, ids_base, siguiente_portal
+        from sie.erp.promesa import proxima_reposicion
+
+        exp = expediente(evento)
+        ids = ids_base(exp)
+        fecha = evento.fecha_negocio
+        id_pedido = (exp.get("comercial") or {}).get("id_pedido")
+        self._log(evento, "recibir consulta", f"{len(exp.get('lineas', []))} productos · diagnóstico de mantenimiento: "
+                  f"{(exp.get('mantenimiento') or {}).get('codigo', 'sin dato')}", ids=ids)
+        productos, faltante_total, sin_respaldo = [], 0, []
+        for linea in exp.get("lineas", []):
+            pid, q = linea["id_producto"], int(linea["cantidad"])
+            d = atp.calcular(self.conn, pid, fecha)
+            propio = int(self.conn.execute(
+                "SELECT COALESCE(SUM(cantidad), 0) FROM pedidos_det WHERE id_pedido = ? AND id_producto = ?",
+                (id_pedido, pid)).fetchone()[0]) if id_pedido else 0
+            reservado_otros = d.reservado - propio
+            disponible = d.fisico - reservado_otros
+            faltante = max(0, q - max(disponible, 0))
+            item = {"id_producto": pid, "cantidad": q, "fisico": d.fisico, "reservado_otros": reservado_otros,
+                    "disponible": max(disponible, 0), "faltante": faltante, "reposicion": None}
+            self._regla(evento, "S6", "stock del CD", faltante == 0,
+                        f"{pid}: físico {d.fisico} − reservado por otros pedidos {reservado_otros} = "
+                        f"{max(disponible, 0)} disponibles {'≥' if faltante == 0 else '<'} {q} pedidos", ids=ids)
+            if faltante:
+                faltante_total += faltante
+                rep = proxima_reposicion(self.conn, pid, fecha)
+                if rep is None:
+                    self._regla(evento, "S7", "saldo respaldado", False,
+                                f"{pid}: faltan {faltante} y no hay reposición planificada al CD", ids=ids)
+                    sin_respaldo.append(pid)
+                else:
+                    llegada = rep["fecha_reprogramada"] or rep["fecha_plan_original"]
+                    esperan = max(0, reservado_otros - d.fisico)
+                    cupo = max(0, int(rep["cantidad"]) - esperan)
+                    ok = faltante <= cupo
+                    item["reposicion"] = {"id_reposicion": rep["id_reposicion"], "cantidad": int(rep["cantidad"]),
+                                          "fecha": llegada, "cupo": cupo}
+                    self._regla(evento, "S7", "saldo respaldado", ok,
+                                f"{pid}: faltan {faltante}; {rep['id_reposicion']} trae {rep['cantidad']} el "
+                                f"{llegada[8:10]}/{llegada[5:7]} y otros pedidos ya esperan {esperan} → cupo libre {cupo}",
+                                ids={**ids, "id_reposicion": rep["id_reposicion"]})
+                    if not ok:
+                        sin_respaldo.append(pid)
+            productos.append(item)
+        codigo = "STOCK-SUFICIENTE" if not faltante_total else ("SALDO-CUBIERTO" if not sin_respaldo
+                                                                  else "SALDO-SIN-RESPALDO")
+        exp["abastecimiento"] = {"codigo": codigo, "productos": productos, "faltante": faltante_total,
+                                 "sin_respaldo": sin_respaldo}
+        if codigo == "STOCK-SUFICIENTE":
+            mensaje = "El CD Lima Norte tiene stock para todo el pedido. Lo paso a logística para planificar el despacho."
+        elif codigo == "SALDO-CUBIERTO":
+            mensaje = "; ".join(f"de {p['id_producto']} salen {p['disponible']} del CD y los {p['faltante']} restantes "
+                                f"llegan con {p['reposicion']['id_reposicion']} el {p['reposicion']['fecha'][8:10]}/"
+                                f"{p['reposicion']['fecha'][5:7]}" for p in productos if p["faltante"])
+            mensaje = mensaje[0].upper() + mensaje[1:] + ". El saldo está respaldado; lo paso a logística."
+        else:
+            mensaje = (f"Faltan {faltante_total} paquetes y la reposición planificada no alcanza para "
+                       f"{', '.join(sin_respaldo)}: no puedo respaldar el saldo. Lo paso a logística y al CEO con esa "
+                       f"restricción.")
+        return self._cerrar(evento, EstadoResultado.COMPLETADO, mensaje, codigo=codigo, ids=ids,
+                            siguientes=[siguiente_portal("plan_despacho", fecha, exp)],
+                            hechos={"faltante": faltante_total, "sin_respaldo": sin_respaldo})

@@ -36,7 +36,7 @@ def _d(v) -> Decimal:
 
 class AgenteCEO(AgenteProceso):
     nombre = "ceo"
-    tipos_evento = frozenset({"indicadores", "decision_gerencial"})
+    tipos_evento = frozenset({"indicadores", "decision_gerencial", "respuesta_cliente"})
     responsable = "Gerencia de Operaciones (Comité S&OP)"
 
     def calcular(self, id_pedido: str) -> dict:
@@ -169,3 +169,138 @@ class AgenteCEO(AgenteProceso):
         return self._cerrar(evento, EstadoResultado.COMPLETADO,
                             f"La {self.responsable} eligió la opción {d['opcion']} ({d.get('evidencia', 'sin evidencia')}).",
                             codigo="DECISION-REGISTRADA", ids={"id_escalamiento": d["id_escalamiento"]})
+
+    # ----------------------------------------------------------------------- pedido del portal (O10 / O11)
+
+    _MOTIVOS = {
+        "CRED-BLOQ": "tu cuenta necesita una revisión de crédito",
+        "CLI-NO-VALIDO": "aún estamos validando los datos de tu negocio",
+        "PRECIO-NO-VIG": "uno de los precios necesita actualizarse",
+        "DESC-SIN-APROB": "el descuento necesita una autorización",
+        "DUPLICADO": "este pedido ya estaba registrado",
+    }
+
+    def _respuesta_cliente(self, evento: Evento) -> ResultadoAgente:
+        """Consolida lo que dijeron las cinco áreas y responde al cliente.
+
+        K6 · Solo el ERP crea pedidos (ADR-003): si hay pedido, se confirma con sus fechas.
+        K7 · Para ofrecer una propuesta en tramos, las áreas deben estar conformes: saldo respaldado (S7), despacho
+             cumplible (L2/L3) y crédito conforme (F8). Si no, no se ofrece y se explica por qué.
+        K8 · La propuesta cubre todo lo pedido (Σ tramos = cantidad); no se promete lo que no tiene respaldo.
+        El cliente nunca ve IDs internos ni códigos: el mensaje es simple y verificable contra el expediente.
+        """
+        from sie.agentes.expediente import OK_PEDIDO, expediente, fecha_larga, ids_base, tramos
+
+        exp = expediente(evento)
+        ids = ids_base(exp)
+        com = exp.get("comercial") or {}
+        codigo_com = com.get("codigo") or ""
+        cli = self.conn.execute("SELECT * FROM clientes WHERE id_cliente = ?", (exp.get("id_cliente"),)).fetchone()
+        nombre = cli["nombre_comercial"] if cli else "cliente"
+        asesor = (cli["ejecutivo_cuenta"] if cli else None) or "tu asesor de ventas"
+        cred = exp.get("credito") or {}
+        abas = exp.get("abastecimiento") or {}
+        desp = exp.get("despacho") or {}
+        mant = exp.get("mantenimiento") or {}
+        total = Decimal(str(exp.get("importe_total") or 0))
+        dias = int(cred.get("condicion_dias") or 0)
+        pago = "pago al contado contra entrega" if dias == 0 else f"crédito a {dias} días"
+        lista = tramos(exp)
+        entregas = [{"cantidad": int(t["cantidad"]), "fecha": t["fecha"], "fecha_larga": fecha_larga(t["fecha"]),
+                     "llegada": t.get("llegada"), "desde_cd": t.get("desde_cd", True)} for t in lista]
+        self._log(evento, "consolidar", f"comercial {codigo_com} · mantenimiento {mant.get('codigo', '—')} · cadena "
+                  f"{abas.get('codigo', '—')} · logística {desp.get('codigo', '—')} · finanzas {cred.get('codigo', '—')}"
+                  + (f" · decisión del cliente: {exp['decision_cliente']}" if exp.get("decision_cliente") else ""),
+                  ids=ids)
+        hay_pedido = codigo_com in OK_PEDIDO and bool(com.get("id_pedido"))
+        self._regla(evento, "K6", "pedido creado por el ERP", hay_pedido,
+                    f"{com.get('id_pedido')} creado por el ERP ({codigo_com})" if hay_pedido
+                    else f"sin pedido: el ERP respondió {codigo_com}", ids=ids)
+        entre = lambda e: " y ".join(f"{x['cantidad']} paquetes el {x['fecha_larga']}" for x in e)  # noqa: E731
+
+        if hay_pedido:
+            resultado = "ACEPTADO"
+            if len(entregas) == 1:
+                e = entregas[0]
+                texto = (f"¡Listo, {nombre}! Tu pedido de {e['cantidad']} paquetes fue confirmado. Te llegará el "
+                         f"{e['fecha_larga']}" + (f", a partir de las {e['llegada']}" if e.get("llegada") else "")
+                         + f". Total: S/ {total:,.2f}, {pago}.")
+            else:
+                texto = (f"¡Listo, {nombre}! Tu pedido fue confirmado. Recibirás {entre(entregas)}. "
+                         f"Total: S/ {total:,.2f}, {pago} (una factura por cada entrega).")
+            titulo = "Pedido confirmado"
+        elif exp.get("decision_cliente") == "rechaza":
+            resultado, titulo = "RECHAZADO_CLIENTE", "Pedido no registrado"
+            texto = ("Entendido. No registramos tu pedido y no reservamos inventario. "
+                     "Puedes armar otro pedido cuando quieras.")
+        elif codigo_com == "ATP-PARCIAL":
+            cubre = sum(e["cantidad"] for e in entregas) == int(exp.get("cantidad_total") or 0)
+            conformes = (abas.get("codigo") == "SALDO-CUBIERTO" and desp.get("codigo") == "DESPACHO-PLANIFICADO"
+                         and bool(cred.get("ok")))
+            self._regla(evento, "K7", "áreas conformes para ofrecer tramos", conformes,
+                        f"saldo {abas.get('codigo')} · despacho {desp.get('codigo')} · crédito {cred.get('codigo')}",
+                        ids=ids)
+            self._regla(evento, "K8", "la propuesta cubre todo lo pedido", cubre,
+                        f"Σ tramos {sum(e['cantidad'] for e in entregas)} de {exp.get('cantidad_total')} paquetes",
+                        ids=ids)
+            cortos = [p for p in abas.get("productos", []) if p.get("faltante")]
+            nombres = {l["id_producto"]: l["descripcion"].split(" · ")[0] for l in exp.get("lineas", [])}
+            afectados = {p.get("id_producto") for p in mant.get("paradas", [])}
+            causa = (" por una parada de mantenimiento en la línea de producción"
+                     if any(p["id_producto"] in afectados for p in cortos) else "")
+            if conformes and cubre:
+                resultado = "PROPUESTA"
+                if len(entregas) > 1:
+                    titulo = f"Te proponemos {len(entregas)} entregas"
+                    texto = (f"No podemos entregarte todo en una sola fecha{causa}. Te proponemos: {entre(entregas)}. "
+                             f"Total: S/ {total:,.2f}, {pago}. ¿Aceptas estas fechas?")
+                else:
+                    titulo = "Te proponemos una nueva fecha"
+                    texto = (f"No tenemos stock para la fecha más cercana{causa}. Te proponemos recibir tus "
+                             f"{entregas[0]['cantidad']} paquetes el {entregas[0]['fecha_larga']}. Total: S/ {total:,.2f}, "
+                             f"{pago}. ¿Aceptas esta fecha?")
+            else:
+                resultado, titulo = "NO_ACEPTADO", "No pudimos confirmar tu pedido"
+                disponible = sum(p.get("disponible", 0) for p in abas.get("productos", []))
+                if abas.get("codigo") == "SALDO-SIN-RESPALDO":
+                    sin = [p for p in cortos if p["id_producto"] in abas.get("sin_respaldo", [])]
+                    lista_n = ", ".join(nombres.get(p["id_producto"], p["id_producto"]) for p in sin)
+                    cupo = sum((p.get("reposicion") or {}).get("cupo", 0) for p in sin)
+                    if disponible:
+                        motivo = (f"solo podemos asegurarte {disponible} de los {exp.get('cantidad_total')} paquetes "
+                                  f"que pediste; el resto de {lista_n} no tiene una reposición confirmada")
+                    else:
+                        motivo = (f"no tenemos stock de {lista_n}{causa} y la próxima reposición solo tiene {cupo} "
+                                  f"paquetes libres")
+                else:
+                    motivo = "no podemos cumplir las entregas o el crédito que necesita tu pedido"
+                texto = f"Por ahora {motivo}. Puedes reducir la cantidad o consultarlo con {asesor}."
+                if com.get("id_escalamiento"):
+                    self._resolver_escalamiento(evento, com["id_escalamiento"],
+                                                "No se ofrece al cliente: la propuesta no tiene respaldo (K7/K8)",
+                                                "Agente CEO · respuesta al cliente")
+        else:
+            resultado, titulo = "NO_ACEPTADO", "No pudimos confirmar tu pedido"
+            excedido = codigo_com == "CRED-BLOQ" and cred.get("codigo") == "CREDITO-EXCEDIDO"
+            motivo = ("el monto del pedido supera tu línea de crédito disponible (puedes reducirlo)" if excedido
+                      else None) or self._MOTIVOS.get(codigo_com) or (
+                "tu cuenta necesita una revisión de crédito" if cred.get("codigo") == "CREDITO-BLOQUEADO" else
+                "aún estamos validando los datos de tu negocio" if cred.get("codigo") == "CLIENTE-PENDIENTE" else
+                "falta verificar un dato de tu pedido")
+            texto = f"Por ahora no podemos confirmar tu pedido porque {motivo}. Comunícate con {asesor}."
+        self._regla(evento, "K9", "respuesta al cliente", resultado in ("ACEPTADO", "PROPUESTA"),
+                    f"{resultado}: {texto}", ids=ids)
+        otif = hay_pedido and len(entregas) == 1
+        diferida = sum(Decimal(f["importe"]) for f in cred.get("facturas", [])[1:]) if len(entregas) > 1 else Decimal(0)
+        respuesta = {"resultado": resultado, "titulo": titulo, "mensaje": texto, "entregas": entregas,
+                     "total": str(total), "pago": pago, "asesor": asesor,
+                     "puede_decidir": resultado == "PROPUESTA", "id_escalamiento": com.get("id_escalamiento")}
+        interno = (f"Respuesta a {exp.get('id_cliente')} ({nombre}): {resultado}"
+                   + (f" · {com.get('id_pedido')}" if hay_pedido else "")
+                   + (f" · entregas {entre(entregas)}" if entregas and resultado != "NO_ACEPTADO" else "")
+                   + (f" · OTIF esperado {'sí' if otif else 'no'}" if hay_pedido else "")
+                   + (f" · venta diferida {soles(diferida)}" if diferida else "")
+                   + f". Mensaje enviado al cliente: «{texto}»")
+        return self._cerrar(evento, EstadoResultado.COMPLETADO, interno, codigo=f"RESPUESTA-{resultado.replace('_', '-')}",
+                            ids=ids, hechos={"respuesta": respuesta, "otif_esperado": otif,
+                                             "venta_diferida": str(diferida)})

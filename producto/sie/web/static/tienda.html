@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tienda · Agente SIE · Coca-Cola / ACL</title>
+<link rel="stylesheet" href="/base.css">
+<style>
+.hero2{padding:56px 0 18px;display:grid;gap:14px}
+.hero2 h1{font-size:clamp(38px,4.8vw,70px)}
+.fam{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 22px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;padding-bottom:150px}
+.prod{border:1px solid var(--line);border-radius:24px;padding:18px;background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.015));display:flex;flex-direction:column;gap:10px;transition:transform .3s,border-color .3s,box-shadow .3s;position:relative;overflow:hidden}
+.prod.sel{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 24px 60px -28px var(--c)}
+.prod .ico{width:62px;height:62px;border-radius:18px;display:grid;place-items:center;font-size:30px;background:color-mix(in srgb,var(--c) 18%,transparent);border:1px solid color-mix(in srgb,var(--c) 50%,transparent)}
+.prod h3{margin:2px 0 0;font-size:18px;line-height:1.2}.prod .pre{color:var(--mut);font-size:13px}
+.precio{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.precio b{font-size:26px;letter-spacing:-.02em}.precio s{color:var(--mut);font-size:13px}
+.desc{font-size:11px;font-weight:800;background:rgba(34,197,94,.15);color:#86efac;border-radius:999px;padding:2px 8px}
+.disp{font-size:13px;display:flex;gap:8px;align-items:center;color:var(--mut)}.disp i{width:9px;height:9px;border-radius:50%;flex:none}
+.step{display:flex;align-items:center;gap:6px;margin-top:auto}
+.step button{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);font-size:20px;cursor:pointer}
+.step button:hover{border-color:rgba(255,255,255,.35)}
+.step input{flex:1;min-width:0;height:40px;text-align:center;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:12px;color:var(--ink);font:inherit;font-weight:700;font-size:16px}
+.mas{display:flex;gap:6px}.mas .chip{padding:5px 10px;font-size:12px}
+.nota{font-size:12px;color:#fcd34d}
+.carro{position:fixed;left:50%;bottom:22px;transform:translate(-50%,160%);z-index:40;width:min(1100px,calc(100% - 32px));display:flex;align-items:center;gap:18px;border:1px solid var(--line);border-radius:24px;padding:14px 16px 14px 24px;background:rgba(13,16,23,.82);backdrop-filter:blur(16px);transition:transform .5s cubic-bezier(.2,.7,.2,1);box-shadow:0 30px 80px -30px #000}
+.carro.on{transform:translate(-50%,0)}.carro .t{flex:1}.carro .t b{font-size:20px}.carro .t span{color:var(--mut);font-size:14px;margin-left:8px}
+.lineas{display:grid;gap:8px;margin:14px 0}.ln{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.tot{display:grid;gap:4px;margin:8px 0 18px;font-size:15px}.tot div{display:flex;justify-content:space-between}.tot .g{font-size:22px;font-weight:800}
+.agt{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin:22px 0}
+.agt .nodo{cursor:default;padding:16px 10px}.agt .nodo b{font-size:13px}
+.proc-msg{text-align:center;font-size:18px;min-height:28px}
+.res-ico{width:84px;height:84px;border-radius:26px;display:grid;place-items:center;font-size:42px;margin-bottom:10px}
+.res-ico.ok{background:rgba(34,197,94,.15);border:1px solid rgba(34,197,94,.5)}.res-ico.wait{background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.5)}.res-ico.bad{background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.5)}
+.res-msg{font-size:19px;line-height:1.5;margin:6px 0 16px}
+.ents{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-bottom:18px}
+.ent{border:1px solid var(--line);border-radius:18px;padding:16px;background:rgba(255,255,255,.04)}
+.ent .n{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}.ent .q{font-size:28px;font-weight:800;color:#ff6b6b}.ent .f{font-weight:700}.ent .o{font-size:12px;color:var(--mut);margin-top:4px}
+.acc{display:flex;gap:10px;flex-wrap:wrap}
+.mped{display:grid;gap:12px}.mp{border:1px solid var(--line);border-radius:18px;padding:16px;background:rgba(255,255,255,.03)}
+.mp .h{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.mp .h small{color:var(--mut);margin-left:auto}
+.vacio{color:var(--mut);padding:30px;text-align:center}
+@media(max-width:1100px){.grid{grid-template-columns:repeat(2,1fr)}.agt{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:640px){.grid{grid-template-columns:1fr}.carro{flex-wrap:wrap;gap:10px;padding:12px 14px}.carro .t{flex-basis:100%}.carro .t span{display:block;margin:2px 0 0}.carro .btn{flex:1;padding:12px 14px;font-size:14px}}
+</style></head><body>
+<canvas id="fx"></canvas>
+<nav><div class="wrap"><div class="logo">SIE</div><div class="brand"><b>Tienda</b><span id="cli">—</span></div>
+<div class="pill"><span class="dot on"></span><span id="fn">Fecha de negocio —</span></div>
+<button class="navbtn" id="bmis">🧾 Mis pedidos</button><button class="navbtn" onclick="salir()">Salir</button></div></nav>
+
+<div class="wrap">
+<header class="hero2">
+  <div class="eyebrow reveal">Portal del cliente · inspirado en TUALI · datos sintéticos</div>
+  <h1 class="reveal" id="hola">Hola.</h1>
+  <p class="lead reveal">Elige tus productos y cantidades. Al confirmar, seis agentes revisan tu pedido —stock, paradas de planta, camión, crédito— y te dicen cuándo llega.</p>
+</header>
+<div class="fam reveal" id="fam"></div>
+<div class="grid" id="grid"></div>
+</div>
+
+<div class="carro" id="carro"><div class="t"><b id="c-tot">S/ 0.00</b><span id="c-res"></span></div>
+<button class="btn sec" id="vaciar" style="padding:12px 18px">Vaciar</button><button class="btn" id="revisar">Revisar mi pedido →</button></div>
+
+<div id="modal" class="modal"><div class="mbox" style="max-width:980px"><button class="cerrar" id="mcerrar">✕</button><div id="mcont"></div></div></div>
+
+<script src="/comun.js"></script>
+<script>
+const FAM={"Gaseosas":["🥤","#f43f5e"],"Aguas":["💧","#22d3ee"],"Isotónicos":["⚡","#f59e0b"],"Jugos":["🧃","#fb923c"]};
+let CAT=[],Q={},YO=null,filtro="Todos",ultimo=null;
+const pid=p=>p.id_producto;
+function modal(html,cerrable=true){$("#mcont").innerHTML=html;$("#modal").classList.add("on");$("#mcerrar").style.display=cerrable?"":"none";$("#modal").dataset.c=cerrable?"1":""}
+function cerrar(){if($("#modal").dataset.c)$("#modal").classList.remove("on")}
+$("#mcerrar").onclick=cerrar;addEventListener("keydown",e=>{if(e.key==="Escape")cerrar()});
+async function cargar(){YO=await api("/api/yo");$("#cli").textContent=YO.nombre;$("#hola").innerHTML=`Hola, <em>${esc(YO.nombre)}.</em>`;
+$("#fn").textContent="Fecha de negocio simulada: "+larga(YO.fecha_negocio);CAT=await api("/api/tienda/catalogo");pintarFam();pintar()}
+function pintarFam(){const f=["Todos",...new Set(CAT.map(p=>p.familia))];$("#fam").innerHTML=f.map(x=>`<button class="chip ${x===filtro?"on":""}">${(FAM[x]||["🛒"])[0]} ${esc(x)}</button>`).join("");
+$$("#fam .chip").forEach((b,i)=>b.onclick=()=>{filtro=f[i];pintarFam();pintar()})}
+function disp(p){if(p.disponible>0)return`<div class="disp"><i style="background:var(--ok)"></i>${p.disponible.toLocaleString("es-PE")} paquetes disponibles en el CD</div>`;
+return`<div class="disp"><i style="background:var(--warn)"></i>Sin stock hoy${p.reposicion?` · llegan ${p.reposicion.cupo} libres el ${dm(p.reposicion.fecha)}`:""}</div>`}
+function pintar(){const l=CAT.filter(p=>filtro==="Todos"||p.familia===filtro);
+$("#grid").innerHTML=l.map(p=>{const[ic,c]=FAM[p.familia]||["🛒","#a78bfa"];const q=Q[pid(p)]||0;
+return`<div class="prod reveal ${q?"sel":""}" style="--c:${c}" data-p="${pid(p)}"><div class="ico">${ic}</div><div><h3>${esc(p.nombre)}</h3><div class="pre">${esc(p.presentacion)}</div></div>
+<div class="precio"><b>${S(p.precio_con_igv)}</b><s>${S(p.precio_lista_con_igv)}</s><span class="desc">−${Math.round(p.descuento*100)} %</span></div>
+<div style="font-size:12px;color:var(--mut);margin-top:-6px">por paquete, con IGV</div>${disp(p)}
+${p.precio_vigente?"":`<div class="nota">Precio de tu lista vigente desde el ${dm(p.vigente_desde)}</div>`}
+<div class="mas">${[6,12,24].map(n=>`<button class="chip" data-n="${n}">+${n}</button>`).join("")}</div>
+<div class="step"><button data-d="-1">−</button><input type="number" min="0" max="5000" value="${q}"><button data-d="1">+</button></div></div>`}).join("");
+$$(".prod").forEach(el=>{const id=el.dataset.p,inp=el.querySelector("input");
+const set=v=>{v=Math.max(0,Math.min(5000,Math.round(+v||0)));Q[id]=v;if(!v)delete Q[id];inp.value=v;el.classList.toggle("sel",!!v);carro()};
+el.querySelectorAll(".step button").forEach(b=>b.onclick=()=>set((Q[id]||0)+ +b.dataset.d));el.querySelectorAll(".mas .chip").forEach(b=>b.onclick=()=>set((Q[id]||0)+ +b.dataset.n));
+inp.oninput=()=>set(inp.value)});revelar();tilt(".prod");carro()}
+function totales(){let t=0,l=0,n=0,k=0;for(const p of CAT){const q=Q[pid(p)]||0;if(!q)continue;t+=q*p.precio_con_igv;l+=q*p.precio_lista_con_igv;n+=q;k++}return{t,l,n,k}}
+function carro(){const{t,l,n,k}=totales();$("#carro").classList.toggle("on",n>0);$("#c-tot").textContent="≈ "+S(t);$("#c-res").textContent=`${k} producto${k===1?"":"s"} · ${n} paquetes · ahorras ${S(l-t)}`}
+$("#vaciar").onclick=()=>{Q={};pintar()};
+$("#revisar").onclick=()=>{const{t,l,n}=totales();const lin=CAT.filter(p=>Q[pid(p)]);
+modal(`<h2 style="font-size:30px">Revisa tu pedido</h2><p class="sub" style="font-size:15px;margin-bottom:6px">Aún no se ha enviado. Al confirmar, los agentes lo revisan y te responden con la fecha de entrega.</p>
+<div class="lineas">${lin.map(p=>`<div class="ln"><span>${(FAM[p.familia]||["🛒"])[0]} ${esc(p.nombre)} <span style="color:var(--mut)">× ${Q[pid(p)]}</span></span><b>≈ ${S(Q[pid(p)]*p.precio_con_igv)}</b></div>`).join("")}</div>
+<div class="tot"><div><span>Precio de lista con IGV</span><span>${S(l)}</span></div><div><span>Descuento estándar (5 % sobre el precio sin IGV)</span><span style="color:#86efac">− ${S(l-t)}</span></div>
+<div class="g"><span>Total estimado</span><span>${S(t)}</span></div><div style="color:var(--mut);font-size:13px">${n} paquetes · el ERP recalcula el importe exacto por línea al registrar el pedido.</div></div>
+<div class="acc"><button class="btn" id="confirmar">✔ Confirmar pedido</button><button class="btn sec" onclick="cerrar()">Seguir comprando</button></div>`);
+$("#confirmar").onclick=enviar};
+const FRASES={comercial:"Comercial registra tu pedido y lo valida con el ERP (cliente, crédito, precio, descuento, stock)",mantenimiento:"Mantenimiento revisa si alguna parada de planta afecta tus productos",
+cadena_suministro:"Cadena de suministro confirma de dónde sale cada paquete: CD o reposición",logistica:"Logística arma el despacho: camión, día y hora dentro de tu horario",
+finanzas_operativas:"Finanzas revisa tu condición de pago y las facturas de cada entrega",ceo:"El CEO consolida a las cinco áreas y prepara tu respuesta"};
+function procesando(){modal(`<h2 style="font-size:30px;text-align:center">Los agentes están revisando tu pedido</h2><div class="agt">${AG.map(a=>`<div class="nodo" data-a="${a[0]}" style="--c:var(--c-${a[0]})"><div class="ic">${a[3]}</div><b>${a[1]}</b><div class="st">en espera</div></div>`).join("")}</div>
+<p class="proc-msg" id="pmsg"></p><div class="carga on" style="justify-content:center"><div class="spin"></div><span>Esto toma unos segundos${YO&&YO.modo==="llm"?" (la IA redacta)":""}…</span></div>`,false);
+let k=0;const paso=()=>{const n=$$(".agt .nodo");if(!n.length)return;n.forEach((x,j)=>{x.classList.toggle("act",j===k%6);if(j<k%6||k>=6){x.classList.add("hecho");x.querySelector(".st").textContent="✔ revisado"}});
+$("#pmsg").textContent=FRASES[AG[k%6][0]];k++};paso();return setInterval(paso,1100)}
+async function enviar(){const items={...Q};const t=procesando();const t0=Date.now();
+try{const r=await api("/api/tienda/pedido",{items});const espera=Math.max(0,4000-(Date.now()-t0));await new Promise(z=>setTimeout(z,espera));
+clearInterval(t);$$(".agt .nodo").forEach(x=>{x.classList.remove("act");x.classList.add("hecho");x.querySelector(".st").textContent="✔ revisado"});await new Promise(z=>setTimeout(z,500));
+if(r.resultado!=="NO_ACEPTADO"){Q={}}resultado(r);CAT=await api("/api/tienda/catalogo");pintar()}catch(e){clearInterval(t);$("#modal").dataset.c="1";modal(`<h2>No pudimos enviar tu pedido</h2><p class="sub">${esc(e.message)}</p><button class="btn" onclick="cerrar()">Volver</button>`)}}
+const ICO={ACEPTADO:["ok","✔"],PROPUESTA:["wait","⏳"],NO_ACEPTADO:["bad","✖"],RECHAZADO_CLIENTE:["neu","↩"]};
+function entregas(r){if(!r.entregas||!r.entregas.length||r.resultado==="NO_ACEPTADO"||r.resultado==="RECHAZADO_CLIENTE")return"";
+return`<div class="ents">${r.entregas.map((e,j)=>`<div class="ent"><div class="n">Entrega ${j+1}</div><div class="q">${e.cantidad.toLocaleString("es-PE")} paq</div><div class="f">${esc(e.fecha_larga)}</div>
+<div class="o">${e.llegada?`Llega desde las ${e.llegada} · `:""}${e.desde_cd?"desde el CD Lima Norte":"con la reposición que llega al CD"}</div></div>`).join("")}</div>`}
+function resultado(r){ultimo=r;const[c,i]=ICO[r.resultado]||["neu","•"];
+modal(`<div class="res-ico ${c}">${i}</div><div class="eyebrow">Respuesta a tu pedido · N° ${esc(r.id_registro)}</div><h2 style="font-size:34px;margin-top:6px">${esc(r.titulo||"")}</h2>
+<p class="res-msg">${esc(r.mensaje)}</p>${entregas(r)}
+${r.resultado==="PROPUESTA"?`<div class="acc"><button class="btn" id="si">✔ Aceptar ${r.entregas.length>1?"estas fechas":"esta fecha"}</button><button class="btn sec" id="no">No aceptar</button></div>`:
+`<div class="acc"><button class="btn" onclick="cerrar()">${r.resultado==="NO_ACEPTADO"?"Modificar mi pedido":"Hacer otro pedido"}</button><button class="btn sec" onclick="misPedidos()">Ver mis pedidos</button></div>`}`,r.resultado!=="PROPUESTA");
+if(r.resultado==="ACEPTADO")confeti();if(r.resultado==="PROPUESTA"){$("#si").onclick=()=>decidir(r.id_registro,true);$("#no").onclick=()=>decidir(r.id_registro,false)}}
+async function decidir(id,acepta){const t=procesando();try{const r=await api("/api/tienda/decision",{id_registro:id,acepta});clearInterval(t);resultado(r);CAT=await api("/api/tienda/catalogo");pintar()}
+catch(e){clearInterval(t);$("#modal").dataset.c="1";modal(`<h2>No se pudo registrar tu respuesta</h2><p class="sub">${esc(e.message)}</p>`)}}
+async function misPedidos(){const l=await api("/api/tienda/mis-pedidos");
+modal(`<h2 style="font-size:30px">Mis pedidos</h2><p class="sub" style="font-size:15px">Del más reciente al más antiguo.</p><div class="mped">${l.length?l.map(r=>{const[c]=ICO[r.resultado]||["neu"];
+return`<div class="mp"><div class="h"><span class="badge ${c}">${esc(r.titulo||r.resultado)}</span><b>N° ${esc(r.id_registro)}</b><span style="color:var(--mut)">${r.cantidad_total} paq · ${S(r.importe_total)}</span><small>${dm(r.registrado_en)} ${hora(r.registrado_en)}</small></div>
+<div>${esc(r.mensaje)}</div>${r.resultado==="PROPUESTA"?`<div class="acc" style="margin-top:10px"><button class="btn" style="padding:10px 18px;font-size:14px" data-id="${r.id_registro}" data-a="1">Aceptar</button><button class="btn sec" style="padding:10px 18px;font-size:14px" data-id="${r.id_registro}" data-a="0">No aceptar</button></div>`:""}</div>`}).join(""):'<div class="vacio">Todavía no has hecho pedidos.</div>'}</div>`);
+$$(".mp .btn").forEach(b=>b.onclick=()=>decidir(b.dataset.id,b.dataset.a==="1"))}
+$("#bmis").onclick=misPedidos;
+fetch("/api/estado").then(r=>r.json()).then(s=>{if(YO)YO.modo=s.modo;else setTimeout(()=>YO&&(YO.modo=s.modo),800)});
+cargar().catch(e=>toast(e.message));
+</script></body></html>

@@ -1,6 +1,13 @@
 """App web del Agente SIE: `python -m sie web` abre http://127.0.0.1:8765 en el navegador.
 
 Servidor local con la biblioteca estándar (sin instalar nada). La interfaz (`static/index.html`) llama a:
+Inicio de sesión: GET / muestra el login; un cliente entra a la tienda (tienda.html) y un usuario interno a la demo
+de los agentes (index.html) y a la consulta de pedidos (/consulta). Rutas del portal (sesión por cookie HttpOnly):
+- POST /api/login {usuario, clave} · POST /api/logout · GET /api/yo
+- Cliente: GET /api/tienda/catalogo · POST /api/tienda/pedido {items} · POST /api/tienda/decision {id_registro, acepta}
+  · GET /api/tienda/mis-pedidos
+- Interno: GET /api/pedidos · GET /api/pedidos/<id> · GET /api/portal/buscar?id=
+Demo del caso (interno):
 - GET  /api/estado      → versión, modo (llm o reglas), proveedor y modelo de IA, agentes.
 - POST /api/caso        → ejecuta el caso integrado {variante, texto} y devuelve pasos, reglas, IA, KPIs y verificación.
 - GET  /api/catalogo    → cotizaciones aceptadas del CRM para armar un caso libre.
@@ -14,7 +21,7 @@ import json
 import threading
 import traceback
 import webbrowser
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -28,11 +35,9 @@ from sie.config import cargar
 from sie.db.conexion import conectar
 from sie.db import seed
 from sie.sistema import construir_sistema
+from sie.web.pasos import NOMBRES, construir_pasos
 
 ESTATICO = Path(__file__).parent / "static"
-NOMBRES = {"mantenimiento": "Mantenimiento", "cadena_suministro": "Cadena de suministro", "comercial": "Comercial",
-           "logistica": "Logística", "finanzas_operativas": "Finanzas operativas", "ceo": "CEO",
-           "orquestador": "Orquestador", "erp": "ERP simulado", "humano": "Persona"}
 _ESTADO: dict[str, Any] = {}
 _CANDADO = threading.Lock()
 
@@ -114,41 +119,7 @@ def ejecutar_caso(variante: str, texto: str | None, libre: dict[str, Any] | None
                           and p.resultado.ids.get("id_pedido") and p.resultado.codigo.startswith("OK")), None)
     entradas = bit.leer(run_id=resultado.run_id)
 
-    bloques: list[list[Any]] = []
-    for e in entradas:
-        if e.agente == "orquestador" and e.paso == "enrutar":
-            bloques.append([])
-        elif bloques:
-            bloques[-1].append(e)
-    pasos = []
-    for n, (paso, lista) in enumerate(zip(resultado.pasos, bloques), 1):
-        r = paso.resultado
-        reglas, orq, ia = [], [], None
-        for e in lista:
-            if e.paso == "resultado":
-                continue
-            if e.agente == "orquestador":
-                orq.append({"regla": e.regla, "texto": e.resultado})
-                continue
-            if e.paso == "interpretar":
-                ia = {"modo": str(e.modo or ""), "herramientas": (e.detalle or {}).get("herramientas", []),
-                      "texto": e.resultado, "avisos": (e.detalle or {}).get("avisos", [])}
-            ok = None
-            texto_r = e.resultado
-            if e.resultado.startswith(("V · ", "F · ")):
-                ok = e.resultado.startswith("V")
-                texto_r = e.resultado[4:]
-            reglas.append({"agente": e.agente, "agente_nombre": NOMBRES.get(e.agente, e.agente), "paso": e.paso,
-                           "texto": texto_r, "ok": ok, "escalado_a": e.escalado_a})
-        esc = None
-        if r.escalamiento is not None:
-            esc = {"id": r.escalamiento.id_escalamiento, "responsable": r.escalamiento.responsable,
-                   "causa": r.escalamiento.causa, "opciones": r.escalamiento.opciones,
-                   "recomendada": (r.escalamiento.datos or {}).get("recomendada")}
-        pasos.append({"n": n, "fecha": paso.evento.fecha_negocio.isoformat(), "agente": r.agente,
-                      "agente_nombre": NOMBRES.get(r.agente, r.agente), "tipo": paso.evento.tipo, "origen": paso.origen,
-                      "estado": str(r.estado), "codigo": r.codigo or paso.evento.tipo.upper().replace("_", "-"), "mensaje": r.mensaje, "reglas": reglas,
-                      "orquestador": orq, "escalamiento": esc, "interpretacion": ia})
+    pasos = construir_pasos(resultado.pasos, entradas)
 
     cliente = _cliente_llm(sistema) if cfg.modo == "llm" else None
     aviso_ia = "Modo reglas: no hay API key en el archivo .env, así que la IA no participa."
@@ -265,46 +236,216 @@ def preguntar(pregunta: str) -> dict[str, Any]:
         return {"respuesta": f"La IA no respondió ({type(e).__name__}): {str(e)[:160]}"}
 
 
+# =========================================================================== portal: sesiones y base persistente
+
+_SESIONES: dict[str, dict[str, Any]] = {}
+_PORTAL: dict[str, Any] = {}
+DURACION_SESION = timedelta(hours=8)
+COOKIE = "sie_sesion"
+
+
+def portal():
+    """Conexión única a la base del portal (se crea la primera vez con el seed al 07/10/2026)."""
+    from sie.portal import base
+
+    with base.CANDADO:
+        if "conn" not in _PORTAL:
+            _PORTAL["conn"] = base.abrir()
+        return _PORTAL["conn"]
+
+
+def iniciar_sesion(usuario: str, clave: str) -> tuple[str, dict] | None:
+    import secrets
+
+    from sie.portal import base
+
+    conn = portal()
+    with base.CANDADO:
+        u = base.autenticar(conn, usuario, clave)
+    if u is None:
+        return None
+    token = secrets.token_urlsafe(24)
+    _SESIONES[token] = {**u, "expira": datetime.now() + DURACION_SESION}
+    return token, u
+
+
+def buscar_portal(ident: str) -> dict[str, Any]:
+    from sie.portal import base
+
+    ident = ident.strip().upper()
+    conn = portal()
+    with base.CANDADO:
+        for tabla, col in TABLAS_ID + [("solicitudes_pedido", "id_solicitud")]:
+            filas = conn.execute(f"SELECT * FROM {tabla} WHERE UPPER({col}) = ?", (ident,)).fetchall()
+            if filas:
+                extra = {}
+                if tabla in ("pedidos_cab", "entregas_cab", "facturas_cab", "cotizaciones_cab"):
+                    det = tabla.replace("_cab", "_det")
+                    extra["detalle"] = [dict(r) for r in conn.execute(f"SELECT * FROM {det} WHERE {col} = ?",
+                                                                      (filas[0][col],)).fetchall()]
+                return {"tabla": tabla, "filas": [dict(r) for r in filas], **extra}
+    return {"error": f"No existe {ident} en la base del portal."}
+
+
+PAGINAS = {"login": "login.html", "cliente": "tienda.html", "interno": "index.html"}
+
+
 class Manejador(BaseHTTPRequestHandler):
     def log_message(self, *a):  # silencioso
         pass
 
-    def _enviar(self, codigo: int, cuerpo: bytes, tipo: str) -> None:
+    def _enviar(self, codigo: int, cuerpo: bytes, tipo: str, extra: dict[str, str] | None = None) -> None:
         self.send_response(codigo)
         self.send_header("Content-Type", tipo)
         self.send_header("Content-Length", str(len(cuerpo)))
         self.send_header("Cache-Control", "no-store")
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
         self.end_headers()
         self.wfile.write(cuerpo)
 
-    def _json_resp(self, datos: Any, codigo: int = 200) -> None:
+    def _json_resp(self, datos: Any, codigo: int = 200, extra: dict[str, str] | None = None) -> None:
         self._enviar(codigo, json.dumps(datos, ensure_ascii=False, default=_json).encode("utf-8"),
-                     "application/json; charset=utf-8")
+                     "application/json; charset=utf-8", extra)
+
+    def _pagina(self, nombre: str) -> None:
+        self._enviar(200, (ESTATICO / nombre).read_bytes(), "text/html; charset=utf-8")
+
+    def _redirigir(self, destino: str) -> None:
+        self.send_response(302)
+        self.send_header("Location", destino)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def _sesion(self) -> dict[str, Any] | None:
+        from http.cookies import SimpleCookie
+
+        c = SimpleCookie(self.headers.get("Cookie") or "")
+        token = c[COOKIE].value if COOKIE in c else None
+        s = _SESIONES.get(token or "")
+        if s is None or s["expira"] < datetime.now():
+            _SESIONES.pop(token or "", None)
+            return None
+        return {**s, "token": token}
+
+    def _exigir(self, rol: str) -> dict[str, Any] | None:
+        s = self._sesion()
+        if s is None:
+            self._json_resp({"error": "Inicie sesión.", "login": True}, 401)
+            return None
+        if s["rol"] != rol:
+            self._json_resp({"error": "Esta función no está disponible para su tipo de cuenta."}, 403)
+            return None
+        return s
+
+    def _consulta(self) -> dict[str, list[str]]:
+        from urllib.parse import parse_qs, urlparse
+
+        return parse_qs(urlparse(self.path).query)
 
     def do_GET(self):  # noqa: N802
-        if self.path in ("/", "/index.html"):
-            self._enviar(200, (ESTATICO / "index.html").read_bytes(), "text/html; charset=utf-8")
-        elif self.path.startswith("/api/buscar?"):
-            from urllib.parse import parse_qs, urlparse
+        from urllib.parse import urlparse
 
-            self._json_resp(buscar(parse_qs(urlparse(self.path).query).get("id", [""])[0]))
-        elif self.path.startswith("/api/fuente?"):
-            from urllib.parse import parse_qs, urlparse
+        ruta = urlparse(self.path).path
+        try:
+            if ruta in ("/", "/index.html"):
+                s = self._sesion()
+                return self._pagina(PAGINAS[s["rol"]] if s else PAGINAS["login"])
+            if ruta == "/consulta":
+                s = self._sesion()
+                return self._pagina("consulta.html") if s and s["rol"] == "interno" else self._redirigir("/")
+            if ruta == "/base.css":
+                return self._enviar(200, (ESTATICO / "base.css").read_bytes(), "text/css; charset=utf-8")
+            if ruta == "/comun.js":
+                return self._enviar(200, (ESTATICO / "comun.js").read_bytes(), "text/javascript; charset=utf-8")
+            if ruta == "/api/estado":
+                cfg = cargar()
+                return self._json_resp({"version": __version__, "modo": cfg.modo, "proveedor": cfg.proveedor,
+                                        "modelo": cfg.modelo, "api_key": cfg.tiene_api_key,
+                                        "avisos": list(getattr(cfg, "avisos", []) or [])})
+            if ruta == "/api/yo":
+                s = self._sesion()
+                if s is None:
+                    return self._json_resp({"error": "sin sesión"}, 401)
+                from sie.portal.tienda import fecha_negocio
 
-            self._json_resp(fuente(parse_qs(urlparse(self.path).query).get("n", [""])[0]))
-        elif self.path == "/api/catalogo":
-            self._json_resp(catalogo())
-        elif self.path == "/api/estado":
-            cfg = cargar()
-            self._json_resp({"version": __version__, "modo": cfg.modo, "proveedor": cfg.proveedor, "modelo": cfg.modelo,
-                             "api_key": cfg.tiene_api_key, "avisos": list(getattr(cfg, "avisos", []) or [])})
-        else:
+                return self._json_resp({k: s[k] for k in ("usuario", "nombre", "rol", "id_cliente")}
+                                       | {"fecha_negocio": fecha_negocio()})
+            # ---------------------------------------------------------------- cliente
+            if ruta.startswith("/api/tienda/"):
+                s = self._exigir("cliente")
+                if s is None:
+                    return None
+                from sie.portal import base, tienda
+
+                conn = portal()
+                with base.CANDADO:
+                    if ruta == "/api/tienda/catalogo":
+                        return self._json_resp(tienda.catalogo(conn, s["id_cliente"]))
+                    if ruta == "/api/tienda/mis-pedidos":
+                        return self._json_resp(tienda.mis_pedidos(conn, s["id_cliente"]))
+                return self._enviar(404, b"no encontrado", "text/plain")
+            # ---------------------------------------------------------------- interno
+            if ruta.startswith("/api/"):
+                s = self._exigir("interno")
+                if s is None:
+                    return None
+                q = self._consulta()
+                if ruta == "/api/buscar":
+                    return self._json_resp(buscar(q.get("id", [""])[0]))
+                if ruta == "/api/fuente":
+                    return self._json_resp(fuente(q.get("n", [""])[0]))
+                if ruta == "/api/catalogo":
+                    return self._json_resp(catalogo())
+                if ruta == "/api/pedidos":
+                    from sie.portal import base, tienda
+
+                    with base.CANDADO:
+                        return self._json_resp(tienda.listar_pedidos(portal()))
+                if ruta.startswith("/api/pedidos/"):
+                    from sie.portal import base, tienda
+
+                    with base.CANDADO:
+                        return self._json_resp(tienda.detalle_pedido(portal(), ruta.rsplit("/", 1)[1]))
+                if ruta == "/api/portal/buscar":
+                    return self._json_resp(buscar_portal(q.get("id", [""])[0]))
             self._enviar(404, b"no encontrado", "text/plain")
+        except Exception as e:  # noqa: BLE001
+            traceback.print_exc()
+            self._json_resp({"error": f"{type(e).__name__}: {e}"}, 400 if type(e).__name__ == "ErrorPortal" else 500)
 
     def do_POST(self):  # noqa: N802
         largo = int(self.headers.get("Content-Length") or 0)
         try:
             cuerpo = json.loads(self.rfile.read(largo) or b"{}")
+            if self.path == "/api/login":
+                r = iniciar_sesion(str(cuerpo.get("usuario", ""))[:40], str(cuerpo.get("clave", ""))[:80])
+                if r is None:
+                    return self._json_resp({"error": "Usuario o contraseña incorrectos."}, 401)
+                token, u = r
+                return self._json_resp({"ok": True, "rol": u["rol"], "nombre": u["nombre"]},
+                                       extra={"Set-Cookie": f"{COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/"})
+            if self.path == "/api/logout":
+                s = self._sesion()
+                if s:
+                    _SESIONES.pop(s["token"], None)
+                return self._json_resp({"ok": True}, extra={"Set-Cookie": f"{COOKIE}=; Max-Age=0; Path=/"})
+            if self.path.startswith("/api/tienda/"):
+                s = self._exigir("cliente")
+                if s is None:
+                    return None
+                from sie.portal import tienda
+
+                conn = portal()
+                if self.path == "/api/tienda/pedido":
+                    items = {str(k)[:12]: int(v) for k, v in (cuerpo.get("items") or {}).items() if int(v) > 0}
+                    return self._json_resp(tienda.registrar_pedido(conn, s, items))
+                if self.path == "/api/tienda/decision":
+                    return self._json_resp(tienda.decidir(conn, s, str(cuerpo.get("id_registro", ""))[:12],
+                                                          bool(cuerpo.get("acepta"))))
+                return self._enviar(404, b"no encontrado", "text/plain")
+            if self._exigir("interno") is None:
+                return None
             if self.path == "/api/caso":
                 variante = cuerpo.get("variante", "normal")
                 if variante not in C.VARIANTES and variante != "libre":
@@ -317,8 +458,10 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json_resp(preguntar(str(cuerpo.get("pregunta", ""))[:500]))
             self._enviar(404, b"no encontrado", "text/plain")
         except Exception as e:  # noqa: BLE001
-            traceback.print_exc()
-            self._json_resp({"error": f"{type(e).__name__}: {e}"}, 500)
+            if type(e).__name__ != "ErrorPortal":
+                traceback.print_exc()
+            self._json_resp({"error": str(e) if type(e).__name__ == "ErrorPortal" else f"{type(e).__name__}: {e}"},
+                            400 if type(e).__name__ == "ErrorPortal" else 500)
 
 
 def servir(puerto: int = 8765, abrir: bool = True) -> None:
@@ -328,6 +471,12 @@ def servir(puerto: int = 8765, abrir: bool = True) -> None:
     print(f"Agente SIE {__version__} · app web en {url}")
     print(f"IA: modo {cfg.modo}" + (f" · {cfg.proveedor} {cfg.modelo}" if cfg.modo == "llm" else
                                      " · ponga GEMINI_API_KEY en el archivo .env de la raíz para activar la IA"))
+    from sie.portal.base import CLAVE_CLIENTES, CLAVE_INTERNOS, RUTA_PORTAL
+
+    portal()
+    print(f"Base del portal: {RUTA_PORTAL}")
+    print(f"Cuentas de prueba · cliente: 999111222 / {CLAVE_CLIENTES} (Bodega Don Lucho), 999333444 / {CLAVE_CLIENTES} "
+          f"(Comercial Los Olivos) · interno: gerencia / {CLAVE_INTERNOS}")
     print("Ctrl + C para cerrar.")
     if abrir:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()

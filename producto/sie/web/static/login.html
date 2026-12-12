@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ingresar · Agente SIE · Coca-Cola / ACL</title>
+<link rel="stylesheet" href="/base.css">
+<style>
+.login{min-height:calc(100vh - 64px);display:grid;grid-template-columns:1.15fr .85fr;gap:56px;align-items:center;padding:40px 0}
+.login h1{font-size:clamp(40px,5.2vw,78px)}
+.caja{padding:30px 30px 26px;border-radius:28px}
+.caja h2{font-size:28px;margin:0 0 4px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;border:1px solid var(--line);border-radius:999px;padding:4px;background:rgba(0,0,0,.3);margin:18px 0 20px}
+.tabs button{border:0;background:none;color:var(--mut);font:inherit;font-weight:700;padding:11px 10px;border-radius:999px;cursor:pointer;transition:.25s}
+.tabs button.on{background:#fff;color:#000}
+.fila{margin-bottom:14px}.fila label{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin-bottom:8px}
+.err{color:#fca5a5;font-size:14px;min-height:20px;margin:6px 0 10px}
+.demo{margin-top:18px;border-top:1px dashed var(--line);padding-top:14px}
+.demo p{margin:0 0 10px;color:var(--mut);font-size:13px}
+.demo .chip small{color:var(--mut);margin-left:6px}
+.puntos{display:grid;gap:12px;margin-top:26px;max-width:620px}
+.punto{display:flex;gap:14px;align-items:flex-start;color:var(--mut)}
+.punto b{color:var(--ink)}.punto i{font-style:normal;flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.06);border:1px solid var(--line)}
+@media(max-width:1000px){.login{grid-template-columns:1fr}}
+</style></head><body>
+<canvas id="fx"></canvas>
+<nav><div class="wrap"><div class="logo">SIE</div><div class="brand"><b>Agente SIE</b><span>Coca-Cola · Arca Continental Lindley · GE703 G2</span></div>
+<div class="pill"><span class="dot" id="ia-dot"></span><span id="ia-txt">Conectando…</span></div></div></nav>
+<div class="wrap">
+<div class="login">
+  <div>
+    <div class="eyebrow reveal">Portal del canal tradicional · seis agentes · un orquestador</div>
+    <h1 class="reveal" style="margin-top:14px">Pide hoy. <em>Seis agentes</em> te dicen cuándo llega.</h1>
+    <p class="lead reveal" style="margin-top:18px">Los clientes arman su pedido como en TUALI. Comercial, mantenimiento, cadena de suministro, logística, finanzas y el CEO lo revisan en segundos y responden con una fecha de entrega que pueden cumplir.</p>
+    <div class="puntos reveal">
+      <div class="punto"><i>🛒</i><div><b>Cliente</b> · catálogo con su precio, disponibilidad del CD y respuesta con fecha.</div></div>
+      <div class="punto"><i>📋</i><div><b>Equipo interno</b> · demo del caso integrado y consulta de todos los pedidos con la conversación de los agentes.</div></div>
+      <div class="punto"><i>🔒</i><div>Datos sintéticos · claves guardadas con PBKDF2 y sal · sesión local.</div></div>
+    </div>
+  </div>
+  <div class="panel caja reveal">
+    <h2>Ingresar</h2><div class="sub" style="margin:0;font-size:15px">Elija su tipo de cuenta.</div>
+    <div class="tabs"><button class="on" data-r="cliente">🛒 Soy cliente</button><button data-r="interno">🧭 Equipo interno</button></div>
+    <form id="f" autocomplete="off">
+      <div class="fila"><label id="lu">Número de celular</label><input class="campo-t" id="u" inputmode="numeric" placeholder="999111222" maxlength="40" required></div>
+      <div class="fila"><label>Contraseña</label><input class="campo-t" id="c" type="password" placeholder="••••••" maxlength="80" required></div>
+      <div class="err" id="err"></div>
+      <button class="btn" id="go" style="width:100%">Ingresar →</button>
+    </form>
+    <div class="demo"><p>Cuentas de prueba (datos ficticios) · toque una para completarla</p><div class="chips" id="demo"></div></div>
+  </div>
+</div>
+</div>
+<script src="/comun.js"></script>
+<script>
+const DEMO={cliente:[["999111222","demo123","Bodega Don Lucho","contado"],["999333444","demo123","Comercial Los Olivos","mayorista"],["999000009","demo123","Distribuidora Norte Chico","mayorista"],["999000011","demo123","Comercial Andahuaylas","crédito bloqueado"],["999000012","demo123","Bodega El Paraíso","alta pendiente"]],
+interno:[["gerencia","sie2026","Gerencia de Operaciones",""],["analista","sie2026","Analista SIE",""]]};
+let rol="cliente";
+function pintar(){$("#lu").textContent=rol==="cliente"?"Número de celular":"Usuario";$("#u").placeholder=rol==="cliente"?"999111222":"gerencia";$("#u").inputMode=rol==="cliente"?"numeric":"text";
+$("#demo").innerHTML=DEMO[rol].map(d=>`<button type="button" class="chip" data-u="${d[0]}" data-c="${d[1]}">${esc(d[2])}${d[3]?`<small>${esc(d[3])}</small>`:""}</button>`).join("");
+$$("#demo .chip").forEach(b=>b.onclick=()=>{$("#u").value=b.dataset.u;$("#c").value=b.dataset.c;$("#err").textContent="";$("#go").focus()})}
+$$(".tabs button").forEach(b=>b.onclick=()=>{$$(".tabs button").forEach(x=>x.classList.remove("on"));b.classList.add("on");rol=b.dataset.r;$("#u").value="";$("#c").value="";pintar()});
+$("#f").onsubmit=async e=>{e.preventDefault();const b=$("#go");b.disabled=true;$("#err").textContent="";
+try{const r=await api("/api/login",{usuario:$("#u").value,clave:$("#c").value});location.href="/"}catch(x){$("#err").textContent=x.message;b.disabled=false}};
+pintar();revelar();iaPill();
+</script></body></html>

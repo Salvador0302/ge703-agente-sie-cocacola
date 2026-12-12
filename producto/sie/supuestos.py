@@ -7,7 +7,7 @@ informe final (sección 7, "Fuentes, datos y límites").
 
 from __future__ import annotations
 
-from datetime import time, timedelta
+from datetime import date, time, timedelta
 
 #: Días entre el fin de una parada de la línea y la llegada al CD del lote que se dejó de producir:
 #: producción del lote, liberación de calidad y traslado planta → CD Lima Norte (SUPUESTO).
@@ -41,3 +41,19 @@ COSTO_MANTENER_INVENTARIO_ANUAL = 0.20
 
 #: Plazo para que el responsable humano resuelva un escalamiento de los nuevos agentes (SUPUESTO, ADR-005).
 PLAZO_ESCALAMIENTO = timedelta(days=1)
+
+#: Camiones disponibles por día para la ruta del cliente: un despacho de más de 400 paquetes sale en varios viajes
+#: el mismo día, hasta este número de camiones (SUPUESTO de transporte).
+FLOTA_CAMIONES_DIA = 3
+
+#: Portal del cliente (tienda): fecha de negocio simulada. Se fija en el día del caso del examen parcial para que la
+#: disponibilidad, la parada y la reposición sean las del modelo (SUPUESTO de la demostración).
+FECHA_PORTAL = date(2026, 10, 7)
+
+#: Reposición didáctica por SKU que no tiene un ingreso planificado en el seed: 240 paquetes a los 5 días de la fecha
+#: del portal, para poder prometer un saldo en dos entregas (SUPUESTO, no es un plan APO real).
+REPOSICION_SIMULADA_PAQ = 240
+DIAS_REPOSICION_SIMULADA = 5
+
+#: Descuento estándar del portal sobre el precio sin IGV, dentro del máximo sin aprobación de la lista (SUPUESTO).
+DESCUENTO_PORTAL = 0.05

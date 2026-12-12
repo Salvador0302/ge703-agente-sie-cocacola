@@ -69,10 +69,51 @@ class AgenteComercial:
         if aviso_redaccion:
             avisos.append(aviso_redaccion)
         detalle = {**(detalle or {}), "avisos": avisos}
+        if evento.datos.get("flujo") == "portal":
+            detalle["siguientes"] = self._portal(evento, estado, codigo, ids, hechos, detalle, escalamiento)
         self._log(evento, "resultado", f"{estado} · {codigo or 'sin código'} · {ids.get('id_pedido') or 'sin pedido'}",
-                  codigo=codigo, ids=ids, detalle={"avisos": avisos})
+                  codigo=codigo, ids=ids, detalle={"avisos": avisos,
+                                                   "siguientes": [x["tipo"] for x in detalle.get("siguientes", [])]})
         return ResultadoAgente(agente=self.nombre, estado=estado, mensaje=mensaje, codigo=codigo, ids=ids,
                                escalamiento=escalamiento, detalle=detalle, run_id=evento.run_id)
+
+    # ----------------------------------------------------------------------- pedido del portal (O6, O11)
+
+    def _portal(self, evento: Evento, estado: EstadoResultado, codigo: str | None, ids: dict, hechos: dict,
+                detalle: dict, escalamiento: Escalamiento | None) -> list[dict]:
+        """Agrega la parte comercial al expediente y lo pasa al siguiente agente.
+
+        Pedido nuevo → mantenimiento (O6) y de ahí a los demás; decisión del cliente → CEO (O11)."""
+        from sie.agentes.expediente import expediente, siguiente_portal
+
+        exp = expediente(evento)
+        tramos: list[dict] = []
+        fecha_prometida = None
+        if ids.get("id_pedido"):
+            fila = self.crm.conn.execute("SELECT fecha_prometida FROM pedidos_cab WHERE id_pedido = ?",
+                                         (ids["id_pedido"],)).fetchone()
+            fecha_prometida = fila["fecha_prometida"] if fila else None
+        if codigo == "OK-PROMESA-ALT":
+            tramos = [t.a_dict() for t in self._tramos_aceptados(ids)]
+        elif codigo == "OK-ACEPTADO" and fecha_prometida:
+            tramos = [{"cantidad": int(hechos.get("cantidad_solicitada") or exp.get("cantidad_total") or 0),
+                       "fecha": fecha_prometida, "origen": "CD Lima Norte (ALM-001)"}]
+        elif detalle.get("promesa"):
+            tramos = list(detalle["promesa"].get("tramos") or [])
+        for n, t in enumerate(tramos, 1):
+            t["tramo"] = n
+        exp["comercial"] = {
+            "codigo": codigo or str(estado), "estado": str(estado), "id_solicitud": ids.get("id_solicitud"),
+            "intento": ids.get("intento"), "id_pedido": ids.get("id_pedido"), "fecha_prometida": fecha_prometida,
+            "tramos": tramos, "causa": hechos.get("causa") or hechos.get("causa_faltante"),
+            "id_escalamiento": escalamiento.id_escalamiento if escalamiento else None,
+            "responsable": escalamiento.responsable if escalamiento else hechos.get("responsable"),
+            "atp": (detalle.get("promesa") or {}).get("cantidad_atp_confirmada"),
+        }
+        if evento.tipo == "decision_humana":
+            exp["decision_cliente"] = "acepta" if evento.datos.get("acepta") else "rechaza"
+            return [siguiente_portal("respuesta_cliente", evento.fecha_negocio, exp)]
+        return [siguiente_portal("revision_capacidad", evento.fecha_negocio, exp)]
 
     # ----------------------------------------------------------------------- escalamientos
 

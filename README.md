@@ -8,7 +8,7 @@ Seis agentes de IA, uno por proceso, coordinados por un orquestador, resuelven u
 | Grupo | G2 |
 | Empresa | Coca-Cola, a través de Arca Continental Lindley (ACL), Perú · canal tradicional (bodegas y mayoristas que piden por TUALI, preventa o teléfono) |
 | Integrantes | Barrionuevo Gutierrez, Salvador Jhou (líder y arquitecto) · Cornejo Palomino, José Julián · Leandro Ochoa, Gianmarco · Urbano Lara, David Alexis |
-| Versión | Agente SIE 5.0.0 · examen final (entrega 18/12/2026, examen 19/12/2026) · S15: demo del agente de finanzas operativas (12/12/2026) |
+| Versión | Agente SIE 5.1.0 · examen final (entrega 18/12/2026, examen 19/12/2026) · S15: demo del agente de finanzas operativas (12/12/2026) |
 
 ## El caso: «De la parada de la llenadora al cobro» (PED-002)
 
@@ -41,6 +41,22 @@ sequenceDiagram
 ```
 
 Todo el recorrido sale de **una sola ejecución** y queda en la bitácora. Resultado verificado: **16 de 16** contra el modelo del examen parcial y el cálculo a mano (`pruebas/evidencia_final/`).
+
+## App web: login, tienda del cliente y consulta de pedidos
+
+Doble clic en `abrir_app.bat` (o `python -m sie web` en `producto/`) abre http://127.0.0.1:8765 con una pantalla de **inicio de sesión**. Las cuentas están en la base del portal (`datos/portal_sie.sqlite3`, tabla `usuarios`, clave con PBKDF2-SHA256 y sal; datos ficticios):
+
+| Cuenta | Usuario | Clave | Entra a |
+|---|---|---|---|
+| Cliente · Bodega Don Lucho (contado) | `999111222` | `demo123` | Tienda |
+| Cliente · Comercial Los Olivos (mayorista, crédito 15 días) | `999333444` | `demo123` | Tienda |
+| Cliente · Comercial Andahuaylas (crédito bloqueado) / Bodega El Paraíso (alta pendiente) | `999000011` / `999000012` | `demo123` | Tienda |
+| Otros clientes | `9990000NN` (NN = número de CLI) | `demo123` | Tienda |
+| Equipo interno | `gerencia` o `analista` | `sie2026` | Demo de los agentes y **Consulta de pedidos** |
+
+- **Cliente:** ve el catálogo con su precio (segmento, 5 % de descuento, IGV) y la disponibilidad del CD, arma el carrito y confirma. Los seis agentes revisan el pedido (O6–O10) y el CEO le responde: «Te llegará el jueves 08/10/2026», una **propuesta en dos entregas** que puede aceptar o rechazar, o el motivo por el que no se acepta. «Mis pedidos» guarda su historial.
+- **Equipo interno:** entra a la demo del caso integrado y a **Consulta de pedidos**: todos los pedidos (los de la tienda y los históricos del modelo), del más reciente al más antiguo. Al elegir uno se ve la respuesta que recibió el cliente, la conversación de los seis agentes y, al hacer clic en cada agente, todas sus reglas ✔/✖, la interpretación de la IA, los escalamientos y los IDs en el ERP.
+- La base del portal persiste: los pedidos confirmados reducen la disponibilidad de los siguientes. `reiniciar_portal.bat` (o `python -m sie portal --reiniciar`) la respalda y la deja como nueva. Reglas: [`procesos/REGLAS_FINAL.md`](procesos/REGLAS_FINAL.md#pedido-desde-la-tienda-del-cliente-portal--o6o11).
 
 ## Cómo verlo en 1 minuto
 

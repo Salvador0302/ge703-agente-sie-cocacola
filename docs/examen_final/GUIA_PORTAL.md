@@ -1,0 +1,34 @@
+# Guía rápida: tienda del cliente y consulta de pedidos (app web)
+
+**Abrir:** doble clic en `abrir_app.bat` → se abre http://127.0.0.1:8765 con el inicio de sesión. Si ya estaba abierta, cierre la ventana negra anterior antes (si no, verá la versión vieja) y recargue con Ctrl + F5.
+
+## 1 · Como cliente (2 minutos)
+
+| Hacer | Decir |
+|---|---|
+| Elegir **Comercial Los Olivos** (999333444 / demo123) → Ingresar | «El cliente entra a su tienda: precio de su lista mayorista, 5 % de descuento y lo disponible hoy en el CD.» |
+| En Inca Kola 500 ml poner **600** → Revisar mi pedido → Confirmar | «Aún no se envió nada. Al confirmar, el CRM arma la cotización y el pedido entra al orquestador.» |
+| Mostrar la animación de los seis agentes | «Comercial lo valida con el ERP; mantenimiento revisa paradas; cadena, de dónde sale cada paquete; logística, camión y hora; finanzas, crédito y facturas; el CEO responde.» |
+| Leer la propuesta: 380 el viernes 09/10 y 220 el lunes 12/10 | «Hay 380 en el CD porque la parada de la llenadora dejó de producir 240; el saldo llega con la reposición del 12/10.» |
+| **Aceptar estas fechas** | «La decisión es del cliente (O5). Al aceptar, el ERP crea el pedido con dos entregas (EV-05) y el CEO confirma.» |
+
+Otros clientes para probar: **Bodega Don Lucho** (999111222) con pocos paquetes → «Te llegará el jueves 08/10/2026»; **Comercial Andahuaylas** (999000011) → no aceptado por crédito; **Bodega El Paraíso** (999000012) → alta pendiente; otra vez Inca Kola después de los 600 → ya no hay cupo en la reposición (S7).
+
+## 2 · Como equipo interno (2 minutos)
+
+| Hacer | Decir |
+|---|---|
+| Salir → «Equipo interno» → **gerencia / sie2026** | «El equipo entra a la demo del caso integrado y a la consulta.» |
+| **📋 Consulta de pedidos** | «Todos los pedidos, del más reciente al más antiguo: los de la tienda y los históricos del modelo.» |
+| Elegir el pedido de Los Olivos | «Arriba, la respuesta exacta que recibió el cliente. Abajo, la conversación: cada agente pasa el expediente al siguiente con una regla del orquestador (O6 a O10).» |
+| Clic en **Cadena de suministro** | «S6: 402 − 22 = 380 disponibles para 600. S7: faltan 220 y REP-2026-041 trae 240 con cupo libre: el saldo tiene respaldo.» |
+| Clic en **CEO** | «K7 y K8: solo ofrece la propuesta si las cinco áreas están conformes y cubre todo lo pedido. Luego O11: la aceptación vuelve al CEO.» |
+| Clic en **PED-…** (Pedido ERP) | «Y este es el pedido que creó el ERP en la base: no es una tabla impresa.» |
+
+## Cuentas
+
+Clientes: `999111222` Don Lucho, `999333444` Los Olivos, `9990000NN` para CLI-0NN (001, 004 a 012). Clave `demo123`. Internos: `gerencia`, `analista`, clave `sie2026`. Todo es ficticio; las claves se guardan con PBKDF2-SHA256 y sal en `datos/portal_sie.sqlite3`.
+
+## Reiniciar
+
+Los pedidos quedan guardados y reducen la disponibilidad de los siguientes. Para volver a empezar (por ejemplo, antes de exponer): cerrar la app y doble clic en `reiniciar_portal.bat` (deja un respaldo de la base anterior).
