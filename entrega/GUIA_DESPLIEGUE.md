@@ -76,7 +76,7 @@ Cada ejecución reinicia la base al 03/10/2026 (antes de la parada), recorre el 
 
 Evidencia de una ejecución: `pruebas/evidencia_final/`.
 
-## Demos de la PC3 (agente comercial solo)
+## Ejecución de la demo de la PC3 (agente comercial solo)
 
 
 ```powershell

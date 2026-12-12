@@ -34,7 +34,8 @@ def test_readme():
     requerir(GUIA.exists(), "Bloque D: el README se completa con el enlace a entrega/GUIA_DESPLIEGUE.md.")
     for nombre in INTEGRANTES:
         assert nombre in texto, nombre
-    for fragmento in ("python -m sie demo normal", "python -m sie demo excepcion", "sintétic", "GUIA_DESPLIEGUE.md"):
+    for fragmento in ("python -m sie caso", "python -m sie demo normal", "python -m sie demo excepcion", "sintétic",
+                      "GUIA_DESPLIEGUE.md"):
         assert fragmento in texto, fragmento
 
 

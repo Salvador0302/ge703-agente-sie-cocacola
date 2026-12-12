@@ -56,6 +56,8 @@ python -m sie caso --variante abono-sin-referencia   # excepción: abono que no 
 python -m sie caso --variante rechaza                # excepción: el cliente rechaza la promesa → no hay pedido
 python -m sie caso --decision-ceo A                  # registra la decisión gerencial (simulada)
 python -m sie bitacora --run <run>                   # bitácora completa del caso
+python -m sie demo normal                            # demos de la PC3: solo el agente comercial (Don Lucho, TUALI)
+python -m sie demo excepcion                         # demos de la PC3: Los Olivos, ATP 380 de 600
 python -m sie agentes                                # los seis agentes y sus eventos
 python -m sie diagnostico                            # verifica el entorno
 ```
