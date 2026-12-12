@@ -182,7 +182,7 @@ Detalle de licencias, material del curso y marcas: `fuentes/LICENCIAS.md`.
 - La clave solo se lee de `.env` o del entorno. No se imprime, no entra en la bitácora y no aparece en los mensajes de error.
 - Al modo `llm` solo viaja el texto del pedido y resultados de consultas sobre datos sintéticos.
 
-## Fichas de los agentes
+## Ficha del agente y de los demás agentes
 
 Fichas completas: `agentes/<agente>/FICHA.md` (mantenimiento, cadena_suministro, comercial, logistica, finanzas_operativas, ceo, orquestador). Reglas: `procesos/REGLAS_FINAL.md`. Resumen del agente comercial:
 
