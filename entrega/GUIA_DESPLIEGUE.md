@@ -184,7 +184,7 @@ Detalle de licencias, material del curso y marcas: `fuentes/LICENCIAS.md`.
 
 ## Ficha del agente y de los demás agentes
 
-Fichas completas: `agentes/<agente>/FICHA.md` (mantenimiento, cadena_suministro, comercial, logistica, finanzas_operativas, ceo, orquestador). Reglas: `procesos/REGLAS_FINAL.md`. Resumen del agente comercial:
+Fichas completas: `agentes/comercial/FICHA.md` y `agentes/<agente>/FICHA.md` (mantenimiento, cadena_suministro, comercial, logistica, finanzas_operativas, ceo, orquestador). Reglas: `procesos/REGLAS_FINAL.md`. Resumen del agente comercial:
 
 | Campo | Agente comercial |
 |---|---|
