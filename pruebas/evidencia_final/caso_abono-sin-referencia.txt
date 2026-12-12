@@ -1,0 +1,136 @@
+
+══ Caso integrado · De la parada de la llenadora al cobro · PED-002 · Comercial Los Olivos
+   variante abono-sin-referencia · modo reglas · run RUN-20261212-025822-b252 · datos sintéticos (datos/seed)
+
+── Paso 1 · 03/10/2026 · Agente de mantenimiento  (orden_trabajo; evento externo)
+   mantenimiento       leer OT                       OT-2026-0107 · Preventivo mayor: overhaul de la llenadora · ACT-LLN-01 (Línea de llenado PET 500 ml (sintético)) · 03/10 06:00 → 07/10 06:00 · 96 h
+   mantenimiento       M1 OT planificada             ✔ preventivo planificado
+   mantenimiento       M2 capacidad perdida          ✔ 60 paq/día × 96 h / 24 = 240 paquetes de PRD-001 sin producir
+   mantenimiento       M4 criticidad del activo      ✔ criticidad A: aviso prioritario a Planeamiento CD
+   mantenimiento       M3 reposiciones afectadas     ✔ REP-2026-041 (240 paq, prevista 06/10) · ventana 03/10 a 12/10 (fin de OT + 5 días)
+   orquestador         continuidad                   mantenimiento → cadena_suministro · reposicion el 2026-10-03
+   COMPLETADO · IMPACTO-CAPACIDAD · La OT OT-2026-0107 detiene ACT-LLN-01 96 h (03/10 a 07/10): se dejan de producir 240 paquetes de PRD-001. Afecta a REP-2026-041; se avisa a cadena de suministro.
+
+── Paso 2 · 03/10/2026 · Agente de cadena de suministro  (reposicion; activado por el orquestador (regla O1))
+   cadena_suministro   leer reposición               REP-2026-041 · 240 paq de PRD-001 · ALM-002 → ALM-001 · prevista 06/10
+   cadena_suministro   S1 reprogramar reposición     ✔ fin de OT-2026-0107 07/10 + 5 días de lead time = 12/10 > 06/10: se reprograma
+   cadena_suministro   S2 cobertura del CD           ✖ ATP hoy 462 (físico 492 − reservado 30) frente a (9 días hasta la reposición + 3 de cobertura) × 45 paq/día = 540 · faltarían 78 paquetes
+   cadena_suministro   alertar                       riesgo de quiebre de PRD-001 hasta el 12/10: Planeamiento CD revisa la asignación; el agente comercial consultará ATP antes de prometer
+                                                     → escala a Planeamiento CD
+   COMPLETADO · ALERTA-COBERTURA · REP-2026-041 pasa del 06/10 al 12/10 por OT-2026-0107. Con ATP 462 el CD no cubre la demanda estimada de 540 paquetes hasta esa fecha: riesgo de quiebre de PRD-001; Planeamiento CD queda alertado.
+
+── Paso 3 · 07/10/2026 · Agente comercial  (pedido; evento externo)
+   comercial           interpretar                   cliente CLI-002 · cotización no indicada · cantidad 600
+   comercial           R2 cotización solicitable     ✔ COT-002-V02 Aceptada, vigente hasta 2026-10-15, 600 paquetes
+   comercial           pre-chequeo ATP (I3)          PRD-001: 380 disponibles para 600 (no vinculante)
+   comercial           enviar EV-02                  SOL-002 intento 1 · 600 paquetes · canal Teléfono
+   erp                 recibir EV-02                 Solicitud inicial · canal Teléfono
+   erp                 C1 cliente                    ✔ Cliente CLI-002 activo y sincronizado (ERPCLI-002)
+   erp                 C2 crédito                    ✔ Total S/ 13287.74 dentro del límite S/ 20000.00
+   erp                 C3 precio vigente             ✔ Precios vigentes a la fecha de envío
+   erp                 C4 descuento                  ✔ Descuento 8 % aprobado por Supervisor de ventas el 2026-10-07
+   erp                 C5 ATP                        ✖ ATP 380 de 600 de PRD-001 (C5)
+   erp                 causa del faltante            OT-2026-0107: 96 h de parada en ACT-LLN-01 · −240 paq · ATP 380 (sin la parada 620)
+   erp                 responder EV-04               ATP-PARCIAL · sin pedido · responsable Planeamiento CD → Preventista 2
+   comercial           recibir respuesta             ATP-PARCIAL · sin pedido
+   comercial           escalar                       ESC-SOL-002-1 · SOL-002 intento 1
+                                                     → escala a Preventista 2 · límite 08/10/2026
+   orquestador         continuidad                   reanuda con la decisión de Preventista 2 (ESC-SOL-002-1)
+   ESPERA_HUMANO · ATP-PARCIAL · El ERP no confirma los 600 paquetes de SOL-002 intento 1: hay 380 disponibles (ATP-PARCIAL). La causa es la parada OT-2026-0107 de ACT-LLN-01 (96 h, 240 paquetes menos); sin ella habría 620. Propone 380 paquetes el 09/10/2026 y 220 paquetes el 12/10/2026. Preventista 2 debe confirmar con el cliente antes del 08/10/2026; sin esa aceptación no se crea el pedido.
+
+── Paso 4 · 08/10/2026 · Agente comercial  (decision_humana; decisión de una persona)
+   comercial           registrar decisión humana     Preventista 2: el cliente acepta la promesa · evidencia ACEP-SOL-002-2
+   comercial           enviar EV-05                  SOL-002 intento 2 · tramos 380 el 2026-10-09 + 220 el 2026-10-12
+   erp                 recibir EV-05                 Confirmación promesa · canal Teléfono
+   erp                 C1 cliente                    ✔ Cliente CLI-002 activo y sincronizado (ERPCLI-002)
+   erp                 C2 crédito                    ✔ Total S/ 13287.74 dentro del límite S/ 20000.00
+   erp                 C3 precio vigente             ✔ Precios vigentes a la fecha de envío
+   erp                 C4 descuento                  ✔ Descuento 8 % aprobado por Supervisor de ventas el 2026-10-07
+   erp                 C5 ATP                        ✖ ATP 380 de 600 de PRD-001 (C5)
+   erp                 causa del faltante            OT-2026-0107: 96 h de parada en ACT-LLN-01 · −240 paq · ATP 380 (sin la parada 620)
+   erp                 crear pedido                  PED-002 · S/ 13287.74 · promesa 2026-10-09 · revisión 2026-10-12
+   erp                 responder EV-03               OK-PROMESA-ALT · PED-002 · responsable Preventista 2
+   comercial           recibir respuesta             OK-PROMESA-ALT · PED-002
+   comercial           registrar en CRM              OPP-002 Ganada
+   orquestador         continuidad                   comercial → logistica · entrega de PED-002 tramo 1 (380 paq) el 2026-10-09
+   orquestador         continuidad                   comercial → logistica · entrega de PED-002 tramo 2 (220 paq) el 2026-10-12
+   COMPLETADO · OK-PROMESA-ALT · Con la aceptación del cliente, el ERP creó el pedido PED-002 con entrega parcial (OK-PROMESA-ALT): 380 paquetes el 09/10/2026 y 220 paquetes el 12/10/2026. Siguiente paso: Seguimiento de la reposición de 220 paquetes (Preventista 2).
+
+── Paso 5 · 09/10/2026 · Agente de logística  (entrega; activado por el orquestador (regla O2))
+   logistica           planificar despacho           PED-002 tramo 1 · 380 paq de PRD-001 · ALM-001 → DIR-004 (Los Olivos)
+   logistica           L1 stock en el CD             ✔ físico 380 ≥ 380 del tramo
+   logistica           L2 ventana de entrega         ✔ viernes 09/10: llega 07:20, termina 08:00 · ventana Lun-Vie 07:00-12:00
+   logistica           L3 capacidad del camión       ✔ 380 paq ≤ 400 del camión de la ruta R-03 (ACT-CAM-01)
+   logistica           registrar entrega             ENT-002 · 380 paq · Confirmada · físico CD 0
+   logistica           L4 prueba de entrega (POD)    ✔ POD-002 firmado por Encargado de recepción (ficticio)
+   orquestador         continuidad                   logistica → finanzas_operativas · factura el 2026-10-09
+   COMPLETADO · ENTREGA-CONFIRMADA · ENT-002: 380 paquetes entregados a las 07:20 del 09/10 con POD-002. Quedan 220 pendientes. Pasa a facturación.
+
+── Paso 6 · 09/10/2026 · Agente de finanzas operativas  (factura; activado por el orquestador (regla O3))
+   finanzas_operativas F1 entrega facturable         ✔ ENT-002 Confirmada con POD-002
+   finanzas_operativas F2 importe por entrega        ✔ 380 × S/ 20.4 − 8% = base S/ 7,131.84 + IGV S/ 1,283.73 = S/ 8,415.57
+   finanzas_operativas F3 completitud del pedido     ✔ facturado S/ 0.00 + S/ 8,415.57 = S/ 8,415.57 de S/ 13,287.74 (63.3%)
+   finanzas_operativas F4 vencimiento                ✔ emisión 09/10 + 15 días de crédito de CLI-002 = 24/10
+   finanzas_operativas emitir factura                FAC-002 (SIM-F001-000002) · S/ 8,415.57 · vence 24/10
+   finanzas_operativas F5 exposición de crédito      ✔ por cobrar S/ 8,415.57 + por facturar S/ 4,872.17 = S/ 13,287.74 de S/ 20,000.00 (66%; umbral 80%)
+   COMPLETADO · FACTURA-EMITIDA · FAC-002 (SIM-F001-000002) por S/ 8,415.57 vence el 24/10. Del pedido PED-002 van facturados S/ 8,415.57 de S/ 13,287.74; quedan S/ 4,872.17 por facturar hasta la siguiente entrega. Exposición de crédito de CLI-002: 66%.
+
+── Paso 7 · 12/10/2026 · Agente de cadena de suministro  (recepcion; evento externo)
+   cadena_suministro   S3 recepción conforme         ✔ 240 recibidos de 240 planificados
+   cadena_suministro   registrar entrada             MOV-REP-2026-041 · +240 paq de PRD-001 en ALM-001 · físico 240
+   cadena_suministro   S4 backorders cubiertos       ✔ PED-002 (220 paq)
+   COMPLETADO · RECEPCION-CONFORME · Llegaron 240 paquetes de PRD-001 (REP-2026-041); el CD queda con 240. Cubre lo pendiente de PED-002: logística puede despachar.
+
+── Paso 8 · 12/10/2026 · Agente de logística  (entrega; activado por el orquestador (regla O2))
+   logistica           planificar despacho           PED-002 tramo 2 · 220 paq de PRD-001 · ALM-001 → DIR-004 (Los Olivos)
+   logistica           L1 stock en el CD             ✔ físico 240 ≥ 220 del tramo
+   logistica           L2 ventana de entrega         ✔ lunes 12/10: llega 07:20, termina 08:00 · ventana Lun-Vie 07:00-12:00
+   logistica           L3 capacidad del camión       ✔ 220 paq ≤ 400 del camión de la ruta R-03 (ACT-CAM-01)
+   logistica           registrar entrega             ENT-002-2 · 220 paq · Confirmada · físico CD 20
+   logistica           L4 prueba de entrega (POD)    ✔ POD-002-2 firmado por Encargado de recepción (ficticio)
+   orquestador         continuidad                   logistica → finanzas_operativas · factura el 2026-10-12
+   COMPLETADO · ENTREGA-CONFIRMADA · ENT-002-2: 220 paquetes entregados a las 07:20 del 12/10 con POD-002-2. Pedido entregado completo. Pasa a facturación.
+
+── Paso 9 · 12/10/2026 · Agente de finanzas operativas  (factura; activado por el orquestador (regla O3))
+   finanzas_operativas F1 entrega facturable         ✔ ENT-002-2 Confirmada con POD-002-2
+   finanzas_operativas F2 importe por entrega        ✔ 220 × S/ 20.4 − 8% = base S/ 4,128.96 + IGV S/ 743.21 = S/ 4,872.17
+   finanzas_operativas F3 completitud del pedido     ✔ facturado S/ 8,415.57 + S/ 4,872.17 = S/ 13,287.74 de S/ 13,287.74 (100.0%)
+   finanzas_operativas F4 vencimiento                ✔ emisión 12/10 + 15 días de crédito de CLI-002 = 27/10
+   finanzas_operativas emitir factura                FAC-002-2 (SIM-F001-000009) · S/ 4,872.17 · vence 27/10
+   finanzas_operativas F5 exposición de crédito      ✔ por cobrar S/ 13,287.74 + por facturar S/ 0.00 = S/ 13,287.74 de S/ 20,000.00 (66%; umbral 80%)
+   COMPLETADO · FACTURA-EMITIDA · FAC-002-2 (SIM-F001-000009) por S/ 4,872.17 vence el 27/10. Del pedido PED-002 van facturados S/ 13,287.74 de S/ 13,287.74; el pedido queda facturado completo. Exposición de crédito de CLI-002: 66%.
+
+── Paso 10 · 24/10/2026 · Agente de finanzas operativas  (cobro; evento externo)
+   finanzas_operativas recibir abono                 PAG-002-1 · S/ 8,415.57 · Transferencia bancaria · referencia «SIM-F001-000002»
+   finanzas_operativas F6 conciliación del abono     ✔ SIM-F001-000002 → FAC-002 · saldo S/ 8,415.57 = abono S/ 8,415.57
+   finanzas_operativas aplicar abono                 PAG-002-1 → FAC-002 · S/ 8,415.57 · a tiempo
+   finanzas_operativas F7 pedido cobrado completo    ✖ PED-002: cobrado S/ 8,415.57 de S/ 13,287.74
+   COMPLETADO · ABONO-CONCILIADO · Abono PAG-002-1 de S/ 8,415.57 conciliado con FAC-002 dentro del plazo. Del pedido van cobrados S/ 8,415.57 de S/ 13,287.74.
+
+── Paso 11 · 27/10/2026 · Agente de finanzas operativas  (cobro; evento externo)
+   finanzas_operativas recibir abono                 PAG-002-2 · S/ 4,872.17 · Transferencia bancaria · referencia «sin referencia»
+   finanzas_operativas F6 conciliación del abono     ✖ abono sin referencia: no se puede asociar a una factura
+   finanzas_operativas escalar                       ESC-PAG-002-2-F6 · Abono PAG-002-2 de S/ 4,872.17
+                                                     → escala a Tesorería · límite 28/10/2026
+   ESCALADO · ABONO-NO-CONCILIADO · El abono PAG-002-2 de S/ 4,872.17 queda como partida no conciliada: abono sin referencia: no se puede asociar a una factura. Tesorería decide; candidata por importe: FAC-002-2.
+
+── Esperado frente a observado (EP, cálculo a mano y base después del recorrido)
+   1 mantenimiento       Impacto de OT-2026-0107         esperado IMPACTO-CAPACIDAD · 240 paq  observado IMPACTO-CAPACIDAD · 240 paq  Conforme
+   2 cadena_suministro   REP-2026-041 reprogramada       esperado 2026-10-12                   observado 2026-10-12                   Conforme
+   2 cadena_suministro   Alerta de cobertura             esperado ALERTA-COBERTURA             observado ALERTA-COBERTURA             Conforme
+   3 comercial           SOL-002 intento 1               esperado ATP-PARCIAL                  observado ATP-PARCIAL                  Conforme
+   4 comercial           SOL-002 intento 2 (EV-05)       esperado OK-PROMESA-ALT               observado OK-PROMESA-ALT               Conforme
+   4 comercial           Total del pedido PED-002        esperado 13287.74                     observado 13287.74                     Conforme
+   5 logistica           ENT-002 entregados              esperado 380                          observado 380                          Conforme
+   6 finanzas_operativas FAC-002 total                   esperado 8415.57                      observado 8415.57                      Conforme
+   6 finanzas_operativas FAC-002 vencimiento             esperado 2026-10-24                   observado 2026-10-24                   Conforme
+   7 cadena_suministro   Recepción de REP-2026-041       esperado RECEPCION-CONFORME           observado RECEPCION-CONFORME           Conforme
+   8 logistica           ENT-002-2 entregados            esperado 220                          observado 220                          Conforme
+   9 finanzas_operativas FAC-002-2 total                 esperado 4872.17                      observado 4872.17                      Conforme
+  10 finanzas_operativas Abono PAG-002-1                 esperado ABONO-CONCILIADO             observado ABONO-CONCILIADO             Conforme
+  11 finanzas_operativas Abono PAG-002-2 sin referencia  esperado ABONO-NO-CONCILIADO          observado ABONO-NO-CONCILIADO          Conforme
+
+14 de 14 verificaciones conformes · run RUN-20261212-025822-b252
+
+Informe visual del caso: <raíz del proyecto>/salidas/caso_PED-002_abono-sin-referencia.html
+Bitácora: <raíz del proyecto>/logs/bitacora.jsonl  ·  python -m sie bitacora --run RUN-20261212-025822-b252

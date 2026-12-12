@@ -1,0 +1,43 @@
+
+══ Caso integrado · De la parada de la llenadora al cobro · PED-002 · Comercial Los Olivos
+   variante sin-pod · modo reglas · run RUN-20261212-025823-9a65 · datos sintéticos (datos/seed)
+
+── Paso 1 · 09/10/2026 · Agente de finanzas operativas  (factura; activado por el orquestador (regla O3))
+   finanzas_operativas F1 entrega facturable         ✔ ENT-002 Confirmada con POD-002
+   finanzas_operativas F2 importe por entrega        ✔ 380 × S/ 20.4 − 8% = base S/ 7,131.84 + IGV S/ 1,283.73 = S/ 8,415.57
+   finanzas_operativas F3 completitud del pedido     ✔ facturado S/ 0.00 + S/ 8,415.57 = S/ 8,415.57 de S/ 13,287.74 (63.3%)
+   finanzas_operativas F4 vencimiento                ✔ emisión 09/10 + 15 días de crédito de CLI-002 = 24/10
+   finanzas_operativas emitir factura                FAC-002 (SIM-F001-000002) · S/ 8,415.57 · vence 24/10
+   finanzas_operativas F5 exposición de crédito      ✔ por cobrar S/ 8,415.57 + por facturar S/ 4,872.17 = S/ 13,287.74 de S/ 20,000.00 (66%; umbral 80%)
+   COMPLETADO · FACTURA-EMITIDA · FAC-002 (SIM-F001-000002) por S/ 8,415.57 vence el 24/10. Del pedido PED-002 van facturados S/ 8,415.57 de S/ 13,287.74; quedan S/ 4,872.17 por facturar hasta la siguiente entrega. Exposición de crédito de CLI-002: 66%.
+
+── Paso 2 · 12/10/2026 · Agente de finanzas operativas  (factura; activado por el orquestador (regla O3))
+   finanzas_operativas F1 entrega facturable         ✖ ENT-002-2 Pendiente de POD sin POD: factura bloqueada
+   finanzas_operativas escalar                       ESC-FAC-002-2-F1 · Factura de ENT-002-2
+                                                     → escala a Facturación · límite 13/10/2026
+   ESCALADO · FACTURA-BLOQUEADA · No se emite FAC-002-2: ENT-002-2 no tiene prueba de entrega. Decide Facturación.
+
+── Paso 3 · 24/10/2026 · Agente de finanzas operativas  (cobro; evento externo)
+   finanzas_operativas recibir abono                 PAG-002-1 · S/ 8,415.57 · Transferencia bancaria · referencia «SIM-F001-000002»
+   finanzas_operativas F6 conciliación del abono     ✔ SIM-F001-000002 → FAC-002 · saldo S/ 8,415.57 = abono S/ 8,415.57
+   finanzas_operativas aplicar abono                 PAG-002-1 → FAC-002 · S/ 8,415.57 · a tiempo
+   finanzas_operativas F7 pedido cobrado completo    ✖ PED-002: cobrado S/ 8,415.57 de S/ 13,287.74
+   COMPLETADO · ABONO-CONCILIADO · Abono PAG-002-1 de S/ 8,415.57 conciliado con FAC-002 dentro del plazo. Del pedido van cobrados S/ 8,415.57 de S/ 13,287.74.
+
+── Esperado frente a observado (EP, cálculo a mano y base después del recorrido)
+   1 mantenimiento       Impacto de OT-2026-0107    esperado IMPACTO-CAPACIDAD · 240 paq  observado IMPACTO-CAPACIDAD · 240 paq  Conforme
+   2 cadena_suministro   REP-2026-041 reprogramada  esperado 2026-10-12                   observado 2026-10-12                   Conforme
+   2 cadena_suministro   Alerta de cobertura        esperado ALERTA-COBERTURA             observado ALERTA-COBERTURA             Conforme
+   3 comercial           SOL-002 intento 1          esperado ATP-PARCIAL                  observado ATP-PARCIAL                  Conforme
+   4 comercial           SOL-002 intento 2 (EV-05)  esperado OK-PROMESA-ALT               observado OK-PROMESA-ALT               Conforme
+   4 comercial           Total del pedido PED-002   esperado 13287.74                     observado 13287.74                     Conforme
+   5 logistica           ENT-002 entregados         esperado 380                          observado 380                          Conforme
+   6 finanzas_operativas FAC-002 total              esperado 8415.57                      observado 8415.57                      Conforme
+   6 finanzas_operativas FAC-002 vencimiento        esperado 2026-10-24                   observado 2026-10-24                   Conforme
+   7 cadena_suministro   Recepción de REP-2026-041  esperado RECEPCION-CONFORME           observado RECEPCION-CONFORME           Conforme
+   8 logistica           ENT-002-2 sin POD          esperado SIN-POD                      observado SIN-POD                      Conforme
+   8 finanzas_operativas Factura del tramo 2        esperado FACTURA-BLOQUEADA            observado FACTURA-BLOQUEADA            Conforme
+   8 finanzas_operativas FAC-002-2 emitida          esperado ninguno                      observado ninguno                      Conforme
+
+13 de 13 verificaciones conformes · run RUN-20261212-025823-9a65
+Bitácora: <raíz del proyecto>/logs/bitacora.jsonl  ·  python -m sie bitacora --run RUN-20261212-025823-9a65

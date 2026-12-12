@@ -101,7 +101,13 @@ class AgenteProceso:
                 ids: dict | None = None, escalamiento: Escalamiento | None = None,
                 siguientes: list[dict] | None = None, hechos: dict | None = None) -> ResultadoAgente:
         ids = {k: v for k, v in (ids or {}).items() if v not in (None, "")}
+        plantilla = mensaje
         mensaje = self._explicar(mensaje, {**(hechos or {}), **ids, "estado": str(estado), "codigo": codigo})
+        if self.redactor is not None:
+            aviso = getattr(self.redactor, "ultimo_aviso", None) or getattr(self, "_log_aviso", None)
+            self._log(evento, "redactar con IA",
+                      "explicación redactada por el LLM; cifras verificadas contra los hechos" if mensaje != plantilla
+                      else f"se usó la plantilla de reglas ({aviso or 'sin cambios'})", regla="ADR-001")
         self._log(evento, "resultado", f"{estado} · {codigo or 'sin código'}", codigo=codigo, ids=ids,
                   detalle={"siguientes": [s["tipo"] for s in siguientes or []], "hechos": hechos or {}})
         return ResultadoAgente(agente=self.nombre, estado=estado, mensaje=mensaje, codigo=codigo, ids=ids,

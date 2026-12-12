@@ -1,0 +1,5 @@
+........................................s............................... [ 69%]
+................................                                         [100%]
+=========================== short test summary info ============================
+SKIPPED [1] pruebas/aceptacion/test_bloque_d.py:86: could not import 'streamlit': No module named 'streamlit'
+103 passed, 1 skipped in 2.05s

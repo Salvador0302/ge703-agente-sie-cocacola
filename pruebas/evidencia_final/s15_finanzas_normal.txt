@@ -1,0 +1,64 @@
+
+══ Caso integrado · De la parada de la llenadora al cobro · PED-002 · Comercial Los Olivos
+   variante normal · modo reglas · run RUN-20261212-025823-aeba · datos sintéticos (datos/seed)
+
+── Paso 1 · 09/10/2026 · Agente de finanzas operativas  (factura; activado por el orquestador (regla O3))
+   finanzas_operativas F1 entrega facturable         ✔ ENT-002 Confirmada con POD-002
+   finanzas_operativas F2 importe por entrega        ✔ 380 × S/ 20.4 − 8% = base S/ 7,131.84 + IGV S/ 1,283.73 = S/ 8,415.57
+   finanzas_operativas F3 completitud del pedido     ✔ facturado S/ 0.00 + S/ 8,415.57 = S/ 8,415.57 de S/ 13,287.74 (63.3%)
+   finanzas_operativas F4 vencimiento                ✔ emisión 09/10 + 15 días de crédito de CLI-002 = 24/10
+   finanzas_operativas emitir factura                FAC-002 (SIM-F001-000002) · S/ 8,415.57 · vence 24/10
+   finanzas_operativas F5 exposición de crédito      ✔ por cobrar S/ 8,415.57 + por facturar S/ 4,872.17 = S/ 13,287.74 de S/ 20,000.00 (66%; umbral 80%)
+   COMPLETADO · FACTURA-EMITIDA · FAC-002 (SIM-F001-000002) por S/ 8,415.57 vence el 24/10. Del pedido PED-002 van facturados S/ 8,415.57 de S/ 13,287.74; quedan S/ 4,872.17 por facturar hasta la siguiente entrega. Exposición de crédito de CLI-002: 66%.
+
+── Paso 2 · 12/10/2026 · Agente de finanzas operativas  (factura; activado por el orquestador (regla O3))
+   finanzas_operativas F1 entrega facturable         ✔ ENT-002-2 Confirmada con POD-002-2
+   finanzas_operativas F2 importe por entrega        ✔ 220 × S/ 20.4 − 8% = base S/ 4,128.96 + IGV S/ 743.21 = S/ 4,872.17
+   finanzas_operativas F3 completitud del pedido     ✔ facturado S/ 8,415.57 + S/ 4,872.17 = S/ 13,287.74 de S/ 13,287.74 (100.0%)
+   finanzas_operativas F4 vencimiento                ✔ emisión 12/10 + 15 días de crédito de CLI-002 = 27/10
+   finanzas_operativas emitir factura                FAC-002-2 (SIM-F001-000009) · S/ 4,872.17 · vence 27/10
+   finanzas_operativas F5 exposición de crédito      ✔ por cobrar S/ 13,287.74 + por facturar S/ 0.00 = S/ 13,287.74 de S/ 20,000.00 (66%; umbral 80%)
+   COMPLETADO · FACTURA-EMITIDA · FAC-002-2 (SIM-F001-000009) por S/ 4,872.17 vence el 27/10. Del pedido PED-002 van facturados S/ 13,287.74 de S/ 13,287.74; el pedido queda facturado completo. Exposición de crédito de CLI-002: 66%.
+
+── Paso 3 · 24/10/2026 · Agente de finanzas operativas  (cobro; evento externo)
+   finanzas_operativas recibir abono                 PAG-002-1 · S/ 8,415.57 · Transferencia bancaria · referencia «SIM-F001-000002»
+   finanzas_operativas F6 conciliación del abono     ✔ SIM-F001-000002 → FAC-002 · saldo S/ 8,415.57 = abono S/ 8,415.57
+   finanzas_operativas aplicar abono                 PAG-002-1 → FAC-002 · S/ 8,415.57 · a tiempo
+   finanzas_operativas F7 pedido cobrado completo    ✖ PED-002: cobrado S/ 8,415.57 de S/ 13,287.74
+   COMPLETADO · ABONO-CONCILIADO · Abono PAG-002-1 de S/ 8,415.57 conciliado con FAC-002 dentro del plazo. Del pedido van cobrados S/ 8,415.57 de S/ 13,287.74.
+
+── Paso 4 · 27/10/2026 · Agente de finanzas operativas  (cobro; evento externo)
+   finanzas_operativas recibir abono                 PAG-002-2 · S/ 4,872.17 · Transferencia bancaria · referencia «SIM-F001-000009»
+   finanzas_operativas F6 conciliación del abono     ✔ SIM-F001-000009 → FAC-002-2 · saldo S/ 4,872.17 = abono S/ 4,872.17
+   finanzas_operativas aplicar abono                 PAG-002-2 → FAC-002-2 · S/ 4,872.17 · a tiempo
+   finanzas_operativas F7 pedido cobrado completo    ✔ PED-002: cobrado S/ 13,287.74 de S/ 13,287.74
+   orquestador         continuidad                   finanzas_operativas → ceo · indicadores el 2026-10-27
+   COMPLETADO · ABONO-CONCILIADO · Abono PAG-002-2 de S/ 4,872.17 conciliado con FAC-002-2 dentro del plazo. PED-002 queda cobrado completo y cerrado: se informa al agente CEO.
+
+── Esperado frente a observado (EP, cálculo a mano y base después del recorrido)
+   1 mantenimiento       Impacto de OT-2026-0107       esperado IMPACTO-CAPACIDAD · 240 paq  observado IMPACTO-CAPACIDAD · 240 paq  Conforme
+   2 cadena_suministro   REP-2026-041 reprogramada     esperado 2026-10-12                   observado 2026-10-12                   Conforme
+   2 cadena_suministro   Alerta de cobertura           esperado ALERTA-COBERTURA             observado ALERTA-COBERTURA             Conforme
+   3 comercial           SOL-002 intento 1             esperado ATP-PARCIAL                  observado ATP-PARCIAL                  Conforme
+   4 comercial           SOL-002 intento 2 (EV-05)     esperado OK-PROMESA-ALT               observado OK-PROMESA-ALT               Conforme
+   4 comercial           Total del pedido PED-002      esperado 13287.74                     observado 13287.74                     Conforme
+   5 logistica           ENT-002 entregados            esperado 380                          observado 380                          Conforme
+   6 finanzas_operativas FAC-002 total                 esperado 8415.57                      observado 8415.57                      Conforme
+   6 finanzas_operativas FAC-002 vencimiento           esperado 2026-10-24                   observado 2026-10-24                   Conforme
+   7 cadena_suministro   Recepción de REP-2026-041     esperado RECEPCION-CONFORME           observado RECEPCION-CONFORME           Conforme
+   8 logistica           ENT-002-2 entregados          esperado 220                          observado 220                          Conforme
+   9 finanzas_operativas FAC-002-2 total               esperado 4872.17                      observado 4872.17                      Conforme
+  10 finanzas_operativas Abono PAG-002-1               esperado ABONO-CONCILIADO             observado ABONO-CONCILIADO             Conforme
+  11 finanzas_operativas Abono PAG-002-2               esperado ABONO-CONCILIADO             observado ABONO-CONCILIADO             Conforme
+  12 ceo                 Recomendación al Comité S&OP  esperado DECISION-GERENCIAL           observado DECISION-GERENCIAL           Conforme
+  12 ceo                 Entregado a tiempo            esperado 380 de 600                   observado 380 de 600                   Conforme
+
+16 de 16 verificaciones conformes · run RUN-20261212-025823-aeba
+
+Decisión pendiente de una persona · ESC-PED-002-K5 · Gerencia de Operaciones (Comité S&OP)
+  Política para paradas planificadas de activos críticos
+   - A · Producir antes 240 paquetes (stock de seguridad) en cada parada planificada de un activo A: costo de mantener ≈ S/ 16.69 por parada
+   - B · Mantener la política actual y aceptar entregas parciales: S/ 4,872.17 de venta diferida y OTIF perdido en este caso
+   - C · Mover las paradas a semanas de menor demanda (requiere validar con mantenimiento el riesgo técnico)
+  El agente CEO recomienda la opción A; la decide la persona responsable.
+Bitácora: <raíz del proyecto>/logs/bitacora.jsonl  ·  python -m sie bitacora --run RUN-20261212-025823-aeba

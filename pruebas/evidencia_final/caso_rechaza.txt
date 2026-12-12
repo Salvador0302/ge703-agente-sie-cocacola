@@ -1,0 +1,61 @@
+
+══ Caso integrado · De la parada de la llenadora al cobro · PED-002 · Comercial Los Olivos
+   variante rechaza · modo reglas · run RUN-20261212-025822-edab · datos sintéticos (datos/seed)
+
+── Paso 1 · 03/10/2026 · Agente de mantenimiento  (orden_trabajo; evento externo)
+   mantenimiento       leer OT                       OT-2026-0107 · Preventivo mayor: overhaul de la llenadora · ACT-LLN-01 (Línea de llenado PET 500 ml (sintético)) · 03/10 06:00 → 07/10 06:00 · 96 h
+   mantenimiento       M1 OT planificada             ✔ preventivo planificado
+   mantenimiento       M2 capacidad perdida          ✔ 60 paq/día × 96 h / 24 = 240 paquetes de PRD-001 sin producir
+   mantenimiento       M4 criticidad del activo      ✔ criticidad A: aviso prioritario a Planeamiento CD
+   mantenimiento       M3 reposiciones afectadas     ✔ REP-2026-041 (240 paq, prevista 06/10) · ventana 03/10 a 12/10 (fin de OT + 5 días)
+   orquestador         continuidad                   mantenimiento → cadena_suministro · reposicion el 2026-10-03
+   COMPLETADO · IMPACTO-CAPACIDAD · La OT OT-2026-0107 detiene ACT-LLN-01 96 h (03/10 a 07/10): se dejan de producir 240 paquetes de PRD-001. Afecta a REP-2026-041; se avisa a cadena de suministro.
+
+── Paso 2 · 03/10/2026 · Agente de cadena de suministro  (reposicion; activado por el orquestador (regla O1))
+   cadena_suministro   leer reposición               REP-2026-041 · 240 paq de PRD-001 · ALM-002 → ALM-001 · prevista 06/10
+   cadena_suministro   S1 reprogramar reposición     ✔ fin de OT-2026-0107 07/10 + 5 días de lead time = 12/10 > 06/10: se reprograma
+   cadena_suministro   S2 cobertura del CD           ✖ ATP hoy 462 (físico 492 − reservado 30) frente a (9 días hasta la reposición + 3 de cobertura) × 45 paq/día = 540 · faltarían 78 paquetes
+   cadena_suministro   alertar                       riesgo de quiebre de PRD-001 hasta el 12/10: Planeamiento CD revisa la asignación; el agente comercial consultará ATP antes de prometer
+                                                     → escala a Planeamiento CD
+   COMPLETADO · ALERTA-COBERTURA · REP-2026-041 pasa del 06/10 al 12/10 por OT-2026-0107. Con ATP 462 el CD no cubre la demanda estimada de 540 paquetes hasta esa fecha: riesgo de quiebre de PRD-001; Planeamiento CD queda alertado.
+
+── Paso 3 · 07/10/2026 · Agente comercial  (pedido; evento externo)
+   comercial           interpretar                   cliente CLI-002 · cotización no indicada · cantidad 600
+   comercial           R2 cotización solicitable     ✔ COT-002-V02 Aceptada, vigente hasta 2026-10-15, 600 paquetes
+   comercial           pre-chequeo ATP (I3)          PRD-001: 380 disponibles para 600 (no vinculante)
+   comercial           enviar EV-02                  SOL-002 intento 1 · 600 paquetes · canal Teléfono
+   erp                 recibir EV-02                 Solicitud inicial · canal Teléfono
+   erp                 C1 cliente                    ✔ Cliente CLI-002 activo y sincronizado (ERPCLI-002)
+   erp                 C2 crédito                    ✔ Total S/ 13287.74 dentro del límite S/ 20000.00
+   erp                 C3 precio vigente             ✔ Precios vigentes a la fecha de envío
+   erp                 C4 descuento                  ✔ Descuento 8 % aprobado por Supervisor de ventas el 2026-10-07
+   erp                 C5 ATP                        ✖ ATP 380 de 600 de PRD-001 (C5)
+   erp                 causa del faltante            OT-2026-0107: 96 h de parada en ACT-LLN-01 · −240 paq · ATP 380 (sin la parada 620)
+   erp                 responder EV-04               ATP-PARCIAL · sin pedido · responsable Planeamiento CD → Preventista 2
+   comercial           recibir respuesta             ATP-PARCIAL · sin pedido
+   comercial           escalar                       ESC-SOL-002-1 · SOL-002 intento 1
+                                                     → escala a Preventista 2 · límite 08/10/2026
+   orquestador         continuidad                   reanuda con la decisión de Preventista 2 (ESC-SOL-002-1)
+   ESPERA_HUMANO · ATP-PARCIAL · El ERP no confirma los 600 paquetes de SOL-002 intento 1: hay 380 disponibles (ATP-PARCIAL). La causa es la parada OT-2026-0107 de ACT-LLN-01 (96 h, 240 paquetes menos); sin ella habría 620. Propone 380 paquetes el 09/10/2026 y 220 paquetes el 12/10/2026. Preventista 2 debe confirmar con el cliente antes del 08/10/2026; sin esa aceptación no se crea el pedido.
+
+── Paso 4 · 08/10/2026 · Agente comercial  (decision_humana; decisión de una persona)
+   comercial           registrar decisión humana     Preventista 2: el cliente rechaza la promesa · evidencia RECH-SOL-002-2
+   CERRADO_SIN_PEDIDO · sin código · Preventista 2 registró que el cliente rechaza la promesa alternativa de SOL-002. No se envía EV-05 y no se crea pedido.
+
+── Paso 5 · 12/10/2026 · Agente de cadena de suministro  (recepcion; evento externo)
+   cadena_suministro   S3 recepción conforme         ✔ 240 recibidos de 240 planificados
+   cadena_suministro   registrar entrada             MOV-REP-2026-041 · +240 paq de PRD-001 en ALM-001 · físico 620
+   cadena_suministro   S4 backorders cubiertos       ✔ ninguno pendiente
+   COMPLETADO · RECEPCION-CONFORME · Llegaron 240 paquetes de PRD-001 (REP-2026-041); el CD queda con 620. 
+
+── Esperado frente a observado (EP, cálculo a mano y base después del recorrido)
+   1 mantenimiento       Impacto de OT-2026-0107    esperado IMPACTO-CAPACIDAD · 240 paq  observado IMPACTO-CAPACIDAD · 240 paq  Conforme
+   2 cadena_suministro   REP-2026-041 reprogramada  esperado 2026-10-12                   observado 2026-10-12                   Conforme
+   2 cadena_suministro   Alerta de cobertura        esperado ALERTA-COBERTURA             observado ALERTA-COBERTURA             Conforme
+   3 comercial           SOL-002 intento 1          esperado ATP-PARCIAL                  observado ATP-PARCIAL                  Conforme
+   4 comercial           Pedido creado              esperado ninguno                      observado ninguno                      Conforme
+
+5 de 5 verificaciones conformes · run RUN-20261212-025822-edab
+
+Informe visual del caso: <raíz del proyecto>/salidas/caso_PED-002_rechaza.html
+Bitácora: <raíz del proyecto>/logs/bitacora.jsonl  ·  python -m sie bitacora --run RUN-20261212-025822-edab
