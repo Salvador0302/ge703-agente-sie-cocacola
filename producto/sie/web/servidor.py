@@ -144,6 +144,54 @@ def ejecutar_caso(variante: str, texto: str | None) -> dict[str, Any]:
     return datos
 
 
+TABLAS_ID = [("pedidos_cab", "id_pedido"), ("entregas_cab", "id_entrega"), ("facturas_cab", "id_factura"),
+             ("pagos", "id_pago"), ("ordenes_trabajo", "id_ot"), ("plan_reposicion", "id_reposicion"),
+             ("clientes", "id_cliente"), ("cotizaciones_cab", "id_cotizacion"), ("activos", "id_activo"),
+             ("escalamientos", "id_escalamiento"), ("productos", "id_producto")]
+#: Verificación → (tabla, columna clave, ID) para mostrar la fila del examen parcial (CSV) y la de la base.
+FUENTES = {"REP-2026-041 reprogramada": ("plan_reposicion", "id_reposicion", "REP-2026-041"),
+           "Total del pedido PED-002": ("pedidos_cab", "id_pedido", "PED-002"),
+           "ENT-002 entregados": ("entregas_det", "id_entrega", "ENT-002"),
+           "FAC-002 total": ("facturas_cab", "id_factura", "FAC-002"),
+           "FAC-002 vencimiento": ("facturas_cab", "id_factura", "FAC-002"),
+           "Impacto de OT-2026-0107": ("ordenes_trabajo", "id_ot", "OT-2026-0107")}
+
+
+def buscar(ident: str) -> dict[str, Any]:
+    """Consulta el ERP/CRM simulado por ID (lo que el profesor quiera comprobar)."""
+    sistema = _ESTADO.get("sistema")
+    if sistema is None:
+        return {"error": "Primero ejecute el caso."}
+    ident = ident.strip().upper()
+    with _CANDADO:
+        for tabla, col in TABLAS_ID:
+            filas = sistema.conn.execute(f"SELECT * FROM {tabla} WHERE UPPER({col}) = ?", (ident,)).fetchall()
+            if filas:
+                extra = {}
+                if tabla in ("pedidos_cab", "entregas_cab", "facturas_cab"):
+                    det = tabla.replace("_cab", "_det")
+                    extra["detalle"] = [dict(r) for r in sistema.conn.execute(
+                        f"SELECT * FROM {det} WHERE {col} = ?", (filas[0][col],)).fetchall()]
+                return {"tabla": tabla, "filas": [dict(r) for r in filas], **extra}
+    return {"error": f"No existe {ident} en el ERP/CRM simulado. Pruebe PED-002, ENT-002, FAC-002, FAC-002-2, "
+                     f"PAG-002-1, OT-2026-0107, REP-2026-041, CLI-002 o COT-002-V02."}
+
+
+def fuente(nombre: str) -> dict[str, Any]:
+    """Para una verificación: la fila del modelo del examen parcial (datos/seed) y la fila que dejaron los agentes."""
+    sistema = _ESTADO.get("sistema")
+    if sistema is None or nombre not in FUENTES:
+        return {"error": "sin fuente tabular"}
+    tabla, col, ident = FUENTES[nombre]
+    from sie.db.seed import _leer_csv
+
+    _, filas = _leer_csv(tabla)
+    ep = [f for f in filas if f.get(col) == ident]
+    with _CANDADO:
+        base = [dict(r) for r in sistema.conn.execute(f"SELECT * FROM {tabla} WHERE {col} = ?", (ident,)).fetchall()]
+    return {"tabla": tabla, "archivo": f"datos/seed/{tabla}.csv", "ep": ep, "base": base}
+
+
 def registrar_decision(opcion: str) -> dict[str, Any]:
     with _CANDADO:
         sistema, res = _ESTADO.get("sistema"), _ESTADO.get("resultado")
@@ -194,6 +242,14 @@ class Manejador(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802
         if self.path in ("/", "/index.html"):
             self._enviar(200, (ESTATICO / "index.html").read_bytes(), "text/html; charset=utf-8")
+        elif self.path.startswith("/api/buscar?"):
+            from urllib.parse import parse_qs, urlparse
+
+            self._json_resp(buscar(parse_qs(urlparse(self.path).query).get("id", [""])[0]))
+        elif self.path.startswith("/api/fuente?"):
+            from urllib.parse import parse_qs, urlparse
+
+            self._json_resp(fuente(parse_qs(urlparse(self.path).query).get("n", [""])[0]))
         elif self.path == "/api/estado":
             cfg = cargar()
             self._json_resp({"version": __version__, "modo": cfg.modo, "proveedor": cfg.proveedor, "modelo": cfg.modelo,

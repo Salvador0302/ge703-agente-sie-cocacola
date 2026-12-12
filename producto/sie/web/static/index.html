@@ -99,6 +99,12 @@ th{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)
 .chat{display:grid;gap:12px}.preg{display:flex;gap:10px}.preg input{flex:1;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:999px;color:var(--ink);font:inherit;padding:14px 18px}
 .burb{border-radius:18px;padding:14px 18px;max-width:900px;animation:entra .4s forwards;opacity:0}.burb.u{background:rgba(255,255,255,.08);justify-self:end}.burb.a{background:linear-gradient(135deg,rgba(167,139,250,.16),rgba(34,211,238,.08));border:1px solid rgba(167,139,250,.3)}
 .sug{display:flex;gap:8px;flex-wrap:wrap}
+.modal{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.7);backdrop-filter:blur(6px);display:none;place-items:center;padding:30px}.modal.on{display:grid}
+.mbox{position:relative;background:#0f1218;border:1px solid var(--line);border-radius:24px;padding:28px;max-width:1100px;width:100%;max-height:85vh;overflow:auto;animation:entra .3s forwards;opacity:0}
+.cerrar{position:absolute;right:16px;top:14px;background:none;border:0;color:var(--mut);font-size:20px;cursor:pointer}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin:10px 0}.kv div{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px}.kv b{display:block;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+.kv div.h{border-color:#22c55e;background:rgba(34,197,94,.1)}
+#tver tr{cursor:pointer}#tver tr:hover{background:rgba(255,255,255,.05)}
 footer{color:var(--mut);font-size:13px;padding:40px 0 60px;border-top:1px solid var(--line)}
 .toast{position:fixed;right:24px;bottom:24px;z-index:50;background:#111827;border:1px solid var(--line);border-radius:16px;padding:14px 18px;max-width:420px;transform:translateY(140%);transition:.4s}.toast.on{transform:none}
 @media(max-width:1000px){.lanz,.esc{grid-template-columns:1fr}.pipe{grid-template-columns:repeat(3,1fr)}.kpis,.ops{grid-template-columns:1fr 1fr}.barra{grid-template-columns:1fr}}
@@ -144,9 +150,13 @@ footer{color:var(--mut);font-size:13px;padding:40px 0 60px;border-top:1px solid 
   <p class="sub">El agente CEO compara alternativas para la próxima parada de un activo crítico y recomienda. Decide la Gerencia de Operaciones en el Comité S&amp;OP.</p>
   <div class="panel" id="barras"></div><div class="ops" id="ops"></div></section>
 
-<section id="s-ver" class="oculto reveal"><h2>Evidencia verificable</h2><p class="sub">Lo esperado (examen parcial y cálculo a mano) frente a lo observado en la base después del recorrido.</p>
+<section id="s-ver" class="oculto reveal"><h2>Evidencia verificable</h2><p class="sub">Lo esperado (examen parcial y cálculo a mano) frente a lo observado en la base después del recorrido. <b style="color:#fff">Haga clic en una fila</b> para ver la fuente de cada número.</p>
   <div class="panel"><div class="score"><div class="ring" id="ring"><b id="score">—</b></div><div><b style="font-size:20px">verificaciones conformes</b><div class="sub" style="margin:4px 0 0;font-size:14px" id="runid"></div></div></div>
   <table><thead><tr><th>Paso</th><th>Agente</th><th>Verificación</th><th>Esperado</th><th>Observado</th><th></th></tr></thead><tbody id="tver"></tbody></table></div></section>
+
+<section id="s-erp" class="oculto reveal"><h2>Compruébelo en el ERP</h2><p class="sub">Escriba cualquier ID del caso y vea el registro que dejaron los agentes en la base del ERP/CRM simulado.</p>
+  <div class="panel"><div class="preg"><input id="bid" placeholder="FAC-002"><button class="btn" id="bbtn">Consultar</button></div>
+  <div class="sug" style="margin-top:12px" id="bsug"></div><div id="bres" style="margin-top:14px"></div></div></section>
 
 <section id="s-chat" class="oculto reveal"><h2>Copiloto del caso</h2><p class="sub">Pregunte lo que quiera sobre esta ejecución. Responde la IA solo con los hechos del caso.</p>
   <div class="chat" id="chat"><div class="sug" id="sug"></div><div class="preg"><input id="q" placeholder="¿Por qué el ATP fue 380 y no 600?"><button class="btn" id="enviar">Preguntar</button></div></div></section>
@@ -154,6 +164,7 @@ footer{color:var(--mut);font-size:13px;padding:40px 0 60px;border-top:1px solid 
 <footer><div class="wrap" style="padding:0">Datos sintéticos (modelo del examen parcial) · ERP, CRM, banco y decisiones humanas simulados · las reglas deciden, la IA interpreta y redacta, las personas aprueban · Agente SIE <span id="ver"></span></div></footer>
 </div>
 <div class="toast" id="toast"></div>
+<div id="modal" class="modal"><div class="mbox"><button class="cerrar" onclick="$('#modal').classList.remove('on')">✕</button><div id="mcont"></div></div></div>
 
 <script>
 const AG=[["mantenimiento","Mantenimiento","OT → capacidad","🛠️"],["cadena_suministro","Cadena de suministro","Reposición y stock","🏭"],["comercial","Comercial","Pedido, ATP y promesa","🤝"],["logistica","Logística","Despacho y POD","🚚"],["finanzas_operativas","Finanzas operativas","Factura y cobro","💳"],["ceo","CEO","Indicadores y decisión","📊"]];
@@ -181,7 +192,7 @@ $("#pipe").innerHTML=AG.map(([k,n,r,ic],j)=>`<div class="nodo" data-a="${k}" sty
 document.querySelectorAll(".nodo").forEach(n=>n.onclick=()=>{const j=D.pasos.findIndex(p=>p.agente===n.dataset.a);if(j>=0)ver(j)});tilt(".nodo");
 $("#lista").innerHTML=D.pasos.map((p,j)=>`<div class="it" data-j="${j}" style="--c:var(--c-${p.agente})"><i></i><div><b>${p.n}. ${esc(p.agente_nombre)}</b><div class="cd">${esc(p.codigo)}</div></div><small>${dm(p.fecha)}</small></div>`).join("");
 document.querySelectorAll(".it").forEach(e=>e.onclick=()=>ver(+e.dataset.j));
-kpis();decision();verif();chatSug();ver(0);$("#s-rec").scrollIntoView({behavior:"smooth"})}
+kpis();decision();verif();chatSug();$("#s-erp").classList.remove("oculto");$("#bsug").innerHTML=["PED-002","ENT-002","FAC-002","FAC-002-2","PAG-002-1","OT-2026-0107","REP-2026-041","CLI-002"].filter(x=>D.variante==="normal"||!x.includes("-2")).map(x=>`<button class="chip">${x}</button>`).join("");document.querySelectorAll("#bsug .chip").forEach(b=>b.onclick=()=>buscarId(b.textContent));ver(0);$("#s-rec").scrollIntoView({behavior:"smooth"})}
 function ver(j){i=Math.max(0,Math.min(D.pasos.length-1,j));const p=D.pasos[i];
 document.querySelectorAll(".it").forEach((e,k)=>e.classList.toggle("on",k===i));$(".it.on")?.scrollIntoView({block:"nearest",behavior:"smooth"});
 const hechos=new Set(D.pasos.slice(0,i+1).map(x=>x.agente));document.querySelectorAll(".nodo").forEach(n=>{const a=n.dataset.a;n.classList.toggle("act",a===p.agente);n.classList.toggle("hecho",hechos.has(a));const ult=D.pasos.slice(0,i+1).filter(x=>x.agente===a).pop();n.querySelector(".st").textContent=ult?(ult.estado==="COMPLETADO"?"✔ "+ult.codigo.toLowerCase().replaceAll("-"," "):ult.estado==="ESPERA_HUMANO"?"● espera a una persona":"⚠ escalado"):"en espera"});
@@ -207,10 +218,18 @@ setTimeout(()=>document.querySelectorAll(".barra .x span").forEach(s=>s.style.wi
 const O=[["A","Pre-producir",`Stock de seguridad de ${k.paquetes_perdidos} paquetes antes de cada parada de un activo A (≈ ${S(k.costo_prebuild)}). Requiere holgura de la línea.`,true],["B","Mantener la política","Aceptar entregas parciales: OTIF perdido y venta facturada tarde, como en este caso.",false],["C","Mover las paradas","Programarlas en semanas de menor demanda; mantenimiento evalúa el riesgo técnico.",false]];
 $("#ops").innerHTML=O.map(o=>`<div class="op ${o[3]?"rec":""}">${o[3]?'<span class="tag">Recomendada por el agente CEO</span>':""}<h3>${o[0]} · ${o[1]}</h3><p>${o[2]}</p><button class="btn ${o[3]?"":"sec"}" data-o="${o[0]}">Decidir ${o[0]}</button></div>`).join("");tilt(".op");
 document.querySelectorAll(".op .btn").forEach(b=>b.onclick=async()=>{const r=await (await fetch("/api/decision",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({opcion:b.dataset.o})})).json();toast(r.mensaje);if(r.ok){document.querySelectorAll(".op .btn").forEach(x=>x.disabled=true);b.textContent="✔ Decisión registrada"}})}
-function verif(){const ok=D.verificacion.filter(f=>f.ok).length,n=D.verificacion.length;$("#ring").style.setProperty("--p",ok/n*100);$("#score").textContent=`${ok}/${n}`;$("#runid").textContent=`run ${D.run_id} · modo ${D.modo}`;
+function verif(){setTimeout(()=>document.querySelectorAll("#tver tr").forEach((tr,j)=>tr.onclick=()=>verFuente(j)),0);const ok=D.verificacion.filter(f=>f.ok).length,n=D.verificacion.length;$("#ring").style.setProperty("--p",ok/n*100);$("#score").textContent=`${ok}/${n}`;$("#runid").textContent=`run ${D.run_id} · modo ${D.modo}`;
 $("#tver").innerHTML=D.verificacion.map(f=>`<tr><td>${esc(f.paso)}</td><td>${esc(f.agente)}</td><td>${esc(f.nombre)}</td><td class="m">${esc(f.esperado)}</td><td class="m">${esc(f.observado)}</td><td class="${f.ok?"ok2":"no2"}">${f.ok?"✔":"✖"}</td></tr>`).join("")}
+function kv(o,res){return '<div class="kv">'+Object.entries(o).filter(([k,v])=>v!==null&&v!=="").map(([k,v])=>`<div class="${res&&res.includes(k)?"h":""}"><b>${esc(k)}</b>${esc(v)}</div>`).join("")+"</div>"}
+async function verFuente(j){const f=D.verificacion[j];let h=`<h2 style="font-size:28px">${esc(f.nombre)}</h2><p class="sub" style="font-size:15px">Paso ${esc(f.paso)} · ${esc(f.agente)} · esperado <b>${esc(f.esperado)}</b> · observado <b>${esc(f.observado)}</b> · ${f.ok?"✔ conforme":"✖ no conforme"}</p>`;
+const r=await (await fetch("/api/fuente?n="+encodeURIComponent(f.nombre))).json();const res=["importe_total","fecha_vencimiento","fecha_reprogramada","cantidad_entregada","horas_parada","base_imponible","importe_igv"];
+if(!r.error){h+=`<h3>1 · Lo esperado: fila del modelo del examen parcial (<code>${esc(r.archivo)}</code>)</h3>`+r.ep.map(x=>kv(x,res)).join("")+`<h3>2 · Lo observado: fila que crearon los agentes en la base de esta ejecución</h3>`+r.base.map(x=>kv(x,res)).join("")}
+else{const p=D.pasos.find(x=>String(x.n)===String(f.paso)||x.codigo===f.observado)||D.pasos[(+f.paso||1)-1];h+=`<h3>Evidencia: reglas que registró la bitácora en el paso ${esc(p.n)} (${esc(p.agente_nombre)})</h3><ul class="reglas">`+p.reglas.map((x,k)=>`<li style="animation-delay:${k*60}ms"><span class="mk ${x.ok===true?"v":x.ok===false?"f":"n"}">${esc(x.paso.split(" ")[0])}</span><div>${esc(x.texto)}</div></li>`).join("")+"</ul>"}
+h+=`<p class="sub" style="font-size:13px;margin-top:16px">Para repetirlo: <code>python -m sie caso</code> en la carpeta producto · run ${esc(D.run_id)}</p>`;$("#mcont").innerHTML=h;$("#modal").classList.add("on")}
+async function buscarId(id){$("#bid").value=id;const r=await (await fetch("/api/buscar?id="+encodeURIComponent(id))).json();
+$("#bres").innerHTML=r.error?`<p class="sub">${esc(r.error)}</p>`:`<p class="sub" style="margin:0">Tabla <b>${esc(r.tabla)}</b> del ERP/CRM simulado</p>`+r.filas.map(x=>kv(x,["importe_total","estado_factura","estado_pedido","estado_entrega","prueba_entrega","fecha_vencimiento","importe_aplicado","estado_pago","estado"])).join("")+(r.detalle?.length?"<p class='sub' style='margin:6px 0 0'>Detalle</p>"+r.detalle.map(x=>kv(x,["cantidad","cantidad_entregada","importe_total"])).join(""):"")}
 function chatSug(){const s=["¿Por qué el ATP fue 380 y no 600?","¿Quién decide y qué hace el agente?","¿Cuál es el efecto financiero del caso?","¿Qué pasa si falta la prueba de entrega?"];$("#sug").innerHTML=s.map(x=>`<button class="chip">${x}</button>`).join("");document.querySelectorAll("#sug .chip").forEach(b=>b.onclick=()=>{$("#q").value=b.textContent;preguntar()})}
 async function preguntar(){const q=$("#q").value.trim();if(!q)return;const c=$("#chat");c.insertAdjacentHTML("beforeend",`<div class="burb u">${esc(q)}</div>`);$("#q").value="";const w=document.createElement("div");w.className="burb a";w.innerHTML='<div class="spin"></div>';c.appendChild(w);
 try{const r=await (await fetch("/api/preguntar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pregunta:q})})).json();w.innerHTML=`<div class="tt" style="font-size:12px;letter-spacing:.12em;color:#c4b5fd;font-weight:800">✦ COPILOTO</div>${esc(r.respuesta)}`}catch(e){w.textContent="Error: "+e.message}}
-$("#enviar").onclick=preguntar;$("#q").onkeydown=e=>{if(e.key==="Enter")preguntar()};
+$("#enviar").onclick=preguntar;$("#bbtn").onclick=()=>buscarId($("#bid").value);$("#bid").onkeydown=e=>{if(e.key==="Enter")buscarId($("#bid").value)};addEventListener("keydown",e=>{if(e.key==="Escape")$("#modal").classList.remove("on")});$("#q").onkeydown=e=>{if(e.key==="Enter")preguntar()};
 </script></body></html>
