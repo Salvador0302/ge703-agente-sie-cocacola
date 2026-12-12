@@ -1,4 +1,4 @@
-# Declaración de uso de IA · PC3
+# Declaración de uso de IA · PC3 y examen final
 
 ## Herramienta usada en el desarrollo
 
@@ -19,6 +19,16 @@
 | Fecha | 13/11/2026 |
 | Propósito | Redacción del informe y de la presentación a partir de los datos, la evidencia y las salidas de la demo del repositorio; búsqueda de fuentes públicas sobre ACL (plantas y centros de distribución), citadas con fecha de acceso |
 | Validación humana | Salvador Barrionuevo revisa las cifras contra la salida de la demo y los CSV antes de entregar |
+
+## Apoyo de IA en el examen final (v5.0, desde el 12/12/2026)
+
+| Campo | Registro |
+|---|---|
+| Herramienta | Claude (Anthropic), modelo Claude Opus 5.5, con acceso al repositorio y a la carpeta del curso |
+| Propósito | Lectura de las guías S12–S16 y de la rúbrica del examen final; implementación de los agentes de mantenimiento, cadena de suministro, logística, finanzas operativas y CEO, del orquestador con continuidad y del caso integrado; pruebas; informe visual; borrador del informe final con la plantilla del curso; guion y video base; guía de estudio |
+| Datos entregados a la IA | Material del curso, trabajo previo del grupo y datos sintéticos. Ningún dato real de ACL ni de personas |
+| Validación humana | El grupo revisa las reglas, los supuestos (`producto/sie/supuestos.py`) y las cifras contra la salida de `python -m sie caso` antes de entregar; completa los códigos y las contribuciones del informe y graba la narración del video |
+| Evidencia | Commits de la rama `examen-final` con la línea `Co-Authored-By: Claude Opus 5.5` |
 
 ## Validación humana
 
