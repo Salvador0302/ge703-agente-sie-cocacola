@@ -271,6 +271,13 @@ def cmd_caso(args: argparse.Namespace, config: Config) -> int:
     return SALIDA_OK if conformes == len(filas) else SALIDA_FALLA
 
 
+def cmd_web(args: argparse.Namespace, config: Config) -> int:
+    from sie.web.servidor import servir
+
+    servir(puerto=args.puerto, abrir=not args.sin_abrir)
+    return SALIDA_OK
+
+
 def cmd_pedir(args: argparse.Namespace, config: Config) -> int:
     from sie.sistema import preparar_base
 
@@ -475,6 +482,11 @@ def _parser() -> argparse.ArgumentParser:
     decision.add_argument("--rechaza", action="store_true", help="el cliente rechaza la promesa (sin preguntar)")
     con_modo(d)
     d.set_defaults(funcion=cmd_demo)
+
+    w = sub.add_parser("web", help="abre la app web del Agente SIE en el navegador")
+    w.add_argument("--puerto", type=int, default=8765)
+    w.add_argument("--sin-abrir", action="store_true")
+    w.set_defaults(funcion=cmd_web)
 
     c = sub.add_parser("caso", help="caso integrado del examen final: seis agentes coordinados por el orquestador")
     c.add_argument("--variante", choices=("normal", "sin-pod", "abono-sin-referencia", "rechaza"), default="normal")

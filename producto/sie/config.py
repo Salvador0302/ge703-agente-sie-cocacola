@@ -87,7 +87,8 @@ def cargar(entorno: Mapping[str, str] | None = None, ruta_env: Path | None = Non
             v = archivo.get(clave)
         return defecto if v in (None, "") else v
 
-    solicitado = (modo or valor("AGENT_MODE", "reglas")).strip().lower()
+    hay_clave = bool(valor("GEMINI_API_KEY") or valor("ANTHROPIC_API_KEY"))
+    solicitado = (modo or valor("AGENT_MODE", "llm" if hay_clave else "reglas")).strip().lower()
     if solicitado not in MODOS:
         raise ErrorConfiguracion(f"AGENT_MODE={solicitado!r} no es válido. Use 'reglas' o 'llm'.")
     esfuerzo = valor("SIE_LLM_ESFUERZO", "low").strip().lower()
