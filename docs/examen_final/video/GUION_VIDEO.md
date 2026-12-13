@@ -1,45 +1,127 @@
-# Guion del video del examen final · 5:00 · G2 Coca-Cola
+# Guion del video del examen final · G2 Coca-Cola · 4:55
 
-**Archivo a entregar:** `GE703_EF_Video_G2_CocaCola.mp4` (máximo 5 minutos). Estructura de la rúbrica: 0:00–1:00 empresa, problema, evento y resultado esperado · 1:00–4:00 recorrido entre todos los agentes y el orquestador · 4:00–5:00 resultado, evidencia y decisión humana.
+**Archivo a entregar:** `GE703_EF_Video_G2_CocaCola.mp4` (máximo 5:00). Se graba la **app real** en pantalla (versión 5.1: tienda del cliente, consulta de pedidos y demo del caso) mientras cada integrante narra su tramo. Mismos minutos que el informe (sección 2).
 
-**Video base ya generado** (imágenes reales de la ejecución, 300 s exactos, en silencio): `GE703_EF_Video_G2_CocaCola_base.mp4` (con subtítulos de la narración) y `GE703_EF_Video_G2_CocaCola_base_sin_subtitulos.mp4`. Solo falta **grabar la voz encima**. Se regenera con `python docs/examen_final/video/generar_video.py` (requiere Playwright y ffmpeg).
+| Tramo | Quién | Pantalla | Duración |
+|---|---|---|---|
+| 1 · 0:00–0:50 | Salvador | Inicio de sesión de la app | 50 s |
+| 2 · 0:50–1:55 | Gianmarco | Tienda del cliente: pedido de 600 y respuesta de los agentes | 65 s |
+| 3 · 1:55–3:00 | José | Consulta de pedidos: orquestador y seis agentes | 65 s |
+| 4 · 3:00–4:00 | David | Demo del caso: de la entrega al cobro y al CEO | 60 s |
+| 5 · 4:00–4:15 | Gianmarco | Evidencia verificable | 15 s |
+| 6 · 4:15–4:40 | David | La decisión es de una persona | 25 s |
+| 7 · 4:40–4:55 | Salvador | Tienda con el asistente 💬 abierto | 15 s |
 
-## Cómo grabar la voz (Clipchamp, gratis en Windows 11)
+Rúbrica: 0:00–1:00 empresa, problema, evento y resultado esperado · 1:00–4:00 recorrido entre todos los agentes y el orquestador · 4:00–5:00 resultado, evidencia y decisión humana.
 
-1. Abrir Clipchamp → Crear un video nuevo → importar `GE703_EF_Video_G2_CocaCola_base.mp4` (o la versión sin subtítulos) y arrastrarlo a la línea de tiempo.
-2. Cada integrante graba sus tramos (Grabar y crear → Audio, o una nota de voz del celular importada como audio). Coloca cada audio al inicio de su tramo según la tabla: cada escena dura 15 s (la decisión 20 s y el cierre 10 s).
-3. Si un audio se pasa de su escena, recórtalo o acelera un poco el audio (×1,1); **no alargues el video más de 5:00**.
-4. Exportar en 1080p con el nombre `GE703_EF_Video_G2_CocaCola.mp4`.
-5. Opcional (suma credibilidad): reemplazar la escena 0:45–1:00 por 15 s de pantalla real ejecutando `python -m sie caso` (Win + Alt + R graba la pantalla con la Xbox Game Bar).
+## Antes de grabar (una sola vez)
 
-Consejo: lean con calma; 15 s son unas 35 palabras. Ensayen una vez con cronómetro.
+1. En la PC de Salvador: `git pull` en la carpeta del repo.
+2. Revisar que exista el `.env` con `GEMINI_API_KEY` (arriba en la app debe decir que la IA está activa, no «modo reglas»).
+3. Cerrar cualquier ventana negra de la app → doble clic en **`reiniciar_portal.bat`** → doble clic en **`abrir_app.bat`**. Así el pedido de Los Olivos sale como **WEB-0001** y crea **PED-101**, igual que en el informe.
+4. Navegador en pantalla completa (F11), zoom 90 %, sin notificaciones. Grabar con **Win + Alt + R** (Xbox Game Bar) o con OBS, en 1080p.
+5. Grabar **un archivo por tramo**: el que habla hace los clics mientras narra (o uno maneja el mouse y el otro habla). Si alguien se equivoca, se repite solo su tramo.
+6. Unir los 7 tramos en **Clipchamp** en orden, cortar silencios del inicio y del final de cada uno, revisar que dure **menos de 5:00** y exportar 1080p como `GE703_EF_Video_G2_CocaCola.mp4`.
 
-## Narración por tramos
+Ritmo: unas 2,3 palabras por segundo. Ensayen cada tramo una vez con cronómetro; si se pasan, hablen un poco más rápido, no cambien las cifras.
 
-| Tiempo | Quién | Texto |
-|---|---|---|
-| 0:00–0:15 | **Salvador** | Somos el grupo dos. Trabajamos Coca-Cola en el Perú, a través de Arca Continental Lindley, en el canal tradicional: bodegas y mayoristas que piden por TUALI, por preventa o por teléfono. |
-| 0:15–0:30 | **Salvador** | El problema: cuando una línea de producción para por mantenimiento, el impacto llega al cliente. Sin integración, el preventista promete lo que no hay y la venta se factura y se cobra tarde. |
-| 0:30–0:45 | **Salvador** | El caso empieza el 3 de octubre con la orden de trabajo 107. Cuatro días después, Comercial Los Olivos pide seiscientos paquetes de Inca Kola por teléfono. |
-| 0:45–1:00 | **Salvador** | Esperamos una promesa realista que el cliente acepte, entregas con evidencia facturadas y cobradas, y una decisión clara para la gerencia. Veamos cómo lo resuelven los agentes. |
-| 1:00–1:15 | **José** | Uno. El 3 de octubre empieza la orden de trabajo 107: noventa y seis horas de parada en la llenadora. El agente de mantenimiento calcula doscientos cuarenta paquetes perdidos y el orquestador avisa a cadena de suministro. |
-| 1:15–1:30 | **José** | Dos. Cadena de suministro mueve la reposición del 6 al 12 de octubre y detecta que el inventario no alcanza: alerta de quiebre a Planeamiento del CD. |
-| 1:30–1:45 | **José** | Tres. El 7, Comercial Los Olivos pide seiscientos paquetes por teléfono. El ERP valida crédito, precio y descuento, pero el ATP es trescientos ochenta. Propone una entrega en dos partes y el caso espera a una persona. |
-| 1:45–2:00 | **Gianmarco** | Cuatro. El preventista confirma que el cliente acepta. Con esa evidencia el ERP, y solo el ERP, crea el pedido dos por trece mil doscientos ochenta y siete soles. |
-| 2:00–2:15 | **Gianmarco** | Cinco. Logística verifica stock, la ventana del cliente, la capacidad del camión y la prueba de entrega firmada. Entrega trescientos ochenta paquetes. |
-| 2:15–2:30 | **Gianmarco** | Seis. Finanzas vuelve a revisar el POD y factura solo lo entregado: ocho mil cuatrocientos quince soles, con vencimiento el 24 de octubre. |
-| 2:30–2:45 | **Gianmarco** | Siete. El 12 llega el lote reprogramado. Cadena de suministro lo recibe y libera stock para el saldo del pedido. |
-| 2:45–3:00 | **David** | Ocho. Logística entrega los doscientos veinte paquetes restantes, otra vez con prueba de entrega. |
-| 3:00–3:15 | **David** | Nueve. Segunda factura por cuatro mil ochocientos setenta y dos soles: el pedido queda facturado al cien por ciento, sin duplicar. |
-| 3:15–3:30 | **David** | Diez. Llega el primer abono. Como la referencia y el importe coinciden con la factura, el agente lo concilia. |
-| 3:30–3:45 | **David** | Once. Con el segundo abono el pedido queda cobrado y cerrado, y el orquestador pasa el caso al agente CEO. |
-| 3:45–4:00 | **José** | Doce. El CEO mide el impacto: sesenta y tres por ciento a tiempo y ventas facturadas tres días tarde. Encuentra la causa raíz en la parada y propone alternativas. No decide: recomienda. |
-| 4:00–4:15 | **Salvador** | Resultado: se entregaron trescientos ochenta de seiscientos a tiempo; el resto llegó tres días después. Todo se facturó y cobró: trece mil doscientos ochenta y siete soles. |
-| 4:15–4:30 | **Gianmarco** | La evidencia: una sola ejecución, registrada en la bitácora, coincide en dieciséis de dieciséis verificaciones con el modelo del examen parcial y con el cálculo a mano. |
-| 4:30–4:50 | **David** | La decisión es de una persona: la Gerencia de Operaciones. El agente recomienda la opción A, producir antes doscientos cuarenta paquetes en cada parada, por unos diecisiete soles, frente a mil ciento veinte de margen en riesgo. |
-| 4:50–5:00 | **Salvador** | Datos sintéticos, ERP y banco simulados, reglas reales. Las reglas deciden, la IA redacta y las personas aprueban. Gracias. |
+---
+
+## Tramo 1 · Salvador · 0:00–0:50
+
+**Pantalla:** la página de inicio de sesión (con la animación de fondo). No hacer clic.
+
+> Somos el grupo dos de Sistemas Integrados Empresariales. Trabajamos Coca-Cola en el Perú, a través de Arca Continental Lindley, en el canal tradicional: bodegas y mayoristas que piden por la app TUALI, al preventista o por teléfono.
+>
+> El problema: una parada de mantenimiento llega hasta el cliente. Si nadie lo conecta, se promete lo que no hay, y la venta se factura y se cobra tarde.
+>
+> Nuestro caso: el 3 de octubre empieza la orden de trabajo ciento siete, noventa y seis horas de parada en la llenadora. El 7, Comercial Los Olivos pide seiscientos paquetes de Inca Kola.
+>
+> Esperamos tres cosas: una respuesta realista en el momento, entregas facturadas y cobradas, y una decisión clara para la gerencia.
+
+---
+
+## Tramo 2 · Gianmarco · 0:50–1:55
+
+**Pantalla y clics, en este orden:**
+
+1. Pestaña **🛒 Soy cliente** → tocar la cuenta **Comercial Los Olivos** (999333444 / demo123) → **Ingresar →**.
+2. Mostrar un momento el ranking y la tarjeta de **Inca Kola 500 ml** (precio, etiqueta de ventas, «380 disponibles»).
+3. En Inca Kola 500 ml escribir **600** → **Revisar mi pedido** → **✔ Confirmar pedido**.
+4. Dejar que corra la animación de los seis agentes.
+5. Cuando aparezca «Te proponemos 2 entregas», pasar el mouse por las dos entregas → **✔ Aceptar estas fechas** → se ve «Pedido confirmado».
+
+> Entro como el cliente, Comercial Los Olivos, con su celular y su clave. La tienda le muestra su precio mayorista con cinco por ciento de descuento, qué productos se venden más y lo disponible hoy en el centro de distribución: de Inca Kola quinientos mililitros hay trescientos ochenta.
+>
+> Pido seiscientos y confirmo. Ahora el pedido recorre los seis agentes: comercial lo valida con el ERP, mantenimiento revisa paradas, cadena de suministro ve de dónde sale cada paquete, logística arma el despacho, finanzas revisa el crédito y el CEO responde.
+>
+> La respuesta: no se puede entregar todo en una fecha por la parada de mantenimiento; le proponen trescientos ochenta el viernes nueve y doscientos veinte el lunes doce. La decisión es del cliente. Acepto, y recién ahí el ERP crea el pedido.
+
+---
+
+## Tramo 3 · José · 1:55–3:00
+
+**Pantalla y clics:**
+
+1. **Salir** → pestaña **🧭 Equipo interno** → **gerencia / sie2026** → **Ingresar →**.
+2. Arriba, **📋 Consulta de pedidos** → clic en **WEB-0001 · Comercial Los Olivos** (el primero de la lista).
+3. Mostrar la respuesta al cliente → bajar hasta la franja **Orquestador · O6 … O11** y los seis agentes.
+4. Clic en **Mantenimiento**, luego en **Cadena de suministro**, luego en **CEO** (mientras lo menciona).
+
+> Ahora entro como equipo interno y abro la consulta de pedidos: están todos, del más reciente al más antiguo. Elijo el de Los Olivos. Arriba, la respuesta exacta que recibió el cliente; abajo, cómo se construyó.
+>
+> El orquestador no decide el negocio: pasa el expediente de un agente a otro con sus reglas, de la O6 a la O11. Mantenimiento encontró la orden ciento siete: doscientos cuarenta paquetes sin producir hasta el doce de octubre. Cadena de suministro calculó cuatrocientos dos físicos menos veintidós reservados: trescientos ochenta; y respaldó los doscientos veinte restantes con la reposición del doce, que tiene cupo libre. Logística: un camión cada día, llegada a las siete y veinte. Finanzas: el crédito queda en sesenta y nueve por ciento del límite. Y el CEO solo propone porque las cinco áreas están conformes y cubren los seiscientos.
+
+---
+
+## Tramo 4 · David · 3:00–4:00
+
+**Pantalla y clics:**
+
+1. Arriba, **← Demo de los agentes** → **Recorrido normal** → **▶ Ejecutar los agentes**.
+2. Ir bajando por **Recorrido de los agentes** mientras narra los pasos 5 a 12 (entregas, facturas, abonos, CEO).
+3. Terminar en **Resultado del caso**.
+
+> Después de aceptar, el pedido tiene que entregarse y cobrarse. Lo mostramos en el caso integrado, que reproduce el mismo faltante con el pedido telefónico PED-002 del examen parcial, por trece mil doscientos ochenta y siete soles.
+>
+> Logística entrega trescientos ochenta el nueve, con prueba de entrega firmada. Finanzas factura solo lo entregado: ocho mil cuatrocientos quince soles, que vencen el veinticuatro. El doce llega la reposición, cadena la recibe y logística entrega los doscientos veinte restantes: segunda factura por cuatro mil ochocientos setenta y dos soles. Llegan los dos abonos del banco y se concilian por referencia e importe.
+>
+> Con el pedido cobrado, el orquestador pasa el caso al CEO: sesenta y tres por ciento a tiempo, tres días de venta diferida y la causa raíz en la parada.
+
+---
+
+## Tramo 5 · Gianmarco · 4:00–4:15
+
+**Pantalla:** bajar a **Evidencia verificable** (la fila del examen parcial frente a la que crearon los agentes).
+
+> La evidencia: una sola ejecución, guardada en la bitácora, coincide en dieciséis de dieciséis verificaciones con el modelo del examen parcial y con nuestro cálculo a mano.
+
+---
+
+## Tramo 6 · David · 4:15–4:40
+
+**Pantalla:** sección **La decisión es de una persona** (opciones A, B y C). No hacer clic en decidir.
+
+> La decisión no la toma el agente: es de la Gerencia de Operaciones. El CEO recomienda la opción A: producir antes doscientos cuarenta paquetes en cada parada de un activo crítico, por unos diecisiete soles, frente a mil ciento veinte soles de margen en riesgo.
+
+---
+
+## Tramo 7 · Salvador · 4:40–4:55
+
+**Pantalla:** grabarlo antes o después, como cliente **Bodega Don Lucho** (999111222 / demo123): abrir **💬** y preguntar «¿Qué es lo más vendido?»; que se vea la respuesta.
+
+> El cliente también tiene un asistente con inteligencia artificial que responde con sus propios datos, pero no confirma pedidos ni fechas. Las reglas deciden, la IA conversa y las personas aprueban. Gracias.
+
+---
+
+## Si algo sale distinto en pantalla
+
+- **El pedido no sale como WEB-0001 o ya no hay cupo para los 220:** la tienda tenía pedidos anteriores. Cerrar la app, `reiniciar_portal.bat`, abrir de nuevo y repetir el tramo 2.
+- **Con la IA activa, el texto de un agente está redactado distinto:** es normal (la IA redacta); las cifras y las reglas son las mismas porque las deciden las reglas. No cambien el guion.
+- **La app dice «modo reglas»:** falta el `.env` o la clave; igual funciona todo, pero el tramo 7 se verá con el asistente de reglas.
 
 ## Coherencia con el informe y la carpeta
 
-- Los 12 pasos del minuto 1:00–4:00 siguen el mismo orden que la bitácora (el generador lo verifica y no crea el video si cambia).
-- Minutos citados en el informe (sección 6): paso 3 en 1:30, paso 4 en 1:45, pasos 5–6 en 2:00–2:30, paso 9 en 3:00, pasos 10–11 en 3:15–3:45, paso 12 en 3:45, resultado desde 4:00.
+- Cifras de los tramos 2 y 3: `tienda.detalle_pedido("WEB-0001")` tras `reiniciar_portal.bat` (pruebas en `pruebas/aceptacion/test_portal.py`). Figuras 3 y 4 del informe.
+- Cifras del tramo 4: `python -m sie caso` (16 de 16 conformes). Secciones 5 y 6 del informe.
+- El video base anterior (`generar_video.py`, sin la tienda) queda solo como respaldo.
