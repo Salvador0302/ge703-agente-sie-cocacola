@@ -1,35 +1,37 @@
 # Guion del video del examen final · G2 Coca-Cola · 4:55
 
-**Archivo a entregar:** `GE703_EF_Video_G2_CocaCola.mp4` (máximo 5:00). Se graba la **app real** en pantalla (versión 5.1: tienda del cliente, consulta de pedidos y demo del caso) mientras cada integrante narra su tramo. Mismos minutos que el informe (sección 2).
+**Archivo a entregar:** `GE703_EF_Video_G2_CocaCola.mp4` (máximo 5:00).
+
+**La imagen ya está hecha.** `GE703_EF_Video_G2_CocaCola_SIN_VOZ.mp4` es la grabación de la app real (4:55), con el nombre de quien habla abajo a la izquierda. **Solo falta la voz de cada integrante.** Para ensayar y grabar, usen `GE703_EF_Video_G2_ENSAYO_con_guion.mp4`: es el mismo video con el texto del guion en pantalla, al ritmo exacto.
 
 | Tramo | Quién | Pantalla | Duración |
 |---|---|---|---|
-| 1 · 0:00–0:50 | Salvador | Inicio de sesión de la app | 50 s |
+| 1 · 0:00–0:50 | Salvador | Portada y luego inicio de sesión de la app | 50 s |
 | 2 · 0:50–1:55 | Gianmarco | Tienda del cliente: pedido de 600 y respuesta de los agentes | 65 s |
 | 3 · 1:55–3:00 | José | Consulta de pedidos: orquestador y seis agentes | 65 s |
 | 4 · 3:00–4:00 | David | Demo del caso: de la entrega al cobro y al CEO | 60 s |
 | 5 · 4:00–4:15 | Gianmarco | Evidencia verificable | 15 s |
 | 6 · 4:15–4:40 | David | La decisión es de una persona | 25 s |
-| 7 · 4:40–4:55 | Salvador | Tienda con el asistente 💬 abierto | 15 s |
+| 7 · 4:40–4:55 | Salvador | Tienda: asistente con Gemini | 15 s |
 
 Rúbrica: 0:00–1:00 empresa, problema, evento y resultado esperado · 1:00–4:00 recorrido entre todos los agentes y el orquestador · 4:00–5:00 resultado, evidencia y decisión humana.
 
-## Antes de grabar (una sola vez)
+## Cómo grabar la voz (cada uno, unos 15 minutos)
 
-1. En la PC de Salvador: `git pull` en la carpeta del repo.
-2. Revisar que exista el `.env` con `GEMINI_API_KEY` (arriba en la app debe decir que la IA está activa, no «modo reglas»).
-3. Cerrar cualquier ventana negra de la app → doble clic en **`reiniciar_portal.bat`** → doble clic en **`abrir_app.bat`**. Así el pedido de Los Olivos sale como **WEB-0001** y crea **PED-101**, igual que en el informe.
-4. Navegador en pantalla completa (F11), zoom 90 %, sin notificaciones. Grabar con **Win + Alt + R** (Xbox Game Bar) o con OBS, en 1080p.
-5. Grabar **un archivo por tramo**: el que habla hace los clics mientras narra (o uno maneja el mouse y el otro habla). Si alguien se equivoca, se repite solo su tramo.
-6. Unir los 7 tramos en **Clipchamp** en orden, cortar silencios del inicio y del final de cada uno, revisar que dure **menos de 5:00** y exportar 1080p como `GE703_EF_Video_G2_CocaCola.mp4`.
+1. Abran el video de **ENSAYO** y vayan a su tramo (los minutos están en la tabla).
+2. Lean su texto en voz alta dos veces mirando el video, hasta que su voz acompañe a lo que pasa en pantalla.
+3. Graben con el celular (Grabadora o nota de voz de WhatsApp), en un lugar sin ruido y a un palmo del micrófono. **Reproduzcan el video de ensayo en la PC con el sonido apagado y lean mientras lo ven**, para mantener el ritmo.
+4. Un audio por tramo, con este nombre: `tramo1_salvador`, `tramo2_gianmarco`, `tramo3_jose`, `tramo4_david`, `tramo5_gianmarco`, `tramo6_david`, `tramo7_salvador` (cualquier formato: .m4a, .mp3, .ogg, .opus).
+5. Si se pasan unos segundos del tiempo de su tramo, no importa: al unir, se recortan los silencios y, si hace falta, se acelera un poco (máx. 8 %). Si se pasan mucho, hablen un poco más rápido; no cambien las cifras.
+6. Manden los 7 audios a Salvador. Se unen con `python docs/examen_final/video/armar_video_final.py <carpeta_de_audios>` (necesita ffmpeg) o se los pasa a Claude para que los una.
 
-Ritmo: unas 2,3 palabras por segundo. Ensayen cada tramo una vez con cronómetro; si se pasan, hablen un poco más rápido, no cambien las cifras.
+Sobre la IA en el video: los tramos 1 a 6 se grabaron sin clave de Gemini, por eso arriba dice «Sin API key · modo reglas»; las decisiones y cifras son las mismas porque las toman las reglas. El tramo 7 muestra la respuesta real que dio Gemini (`gemini-2.5-flash`) en la PC de Salvador el 16/12, a la pregunta «¿Qué es lo más vendido?» de Bodega Don Lucho. Si preguntan, esa es la explicación.
 
 ---
 
 ## Tramo 1 · Salvador · 0:00–0:50
 
-**Pantalla:** la página de inicio de sesión (con la animación de fondo). No hacer clic.
+**En pantalla:** la portada del video (5 s) y luego la página de inicio de sesión.
 
 > Somos el grupo dos de Sistemas Integrados Empresariales. Trabajamos Coca-Cola en el Perú, a través de Arca Continental Lindley, en el canal tradicional: bodegas y mayoristas que piden por la app TUALI, al preventista o por teléfono.
 >
@@ -43,7 +45,7 @@ Ritmo: unas 2,3 palabras por segundo. Ensayen cada tramo una vez con cronómetro
 
 ## Tramo 2 · Gianmarco · 0:50–1:55
 
-**Pantalla y clics, en este orden:**
+**En pantalla (ya grabado), en este orden:**
 
 1. Pestaña **🛒 Soy cliente** → tocar la cuenta **Comercial Los Olivos** (999333444 / demo123) → **Ingresar →**.
 2. Mostrar un momento el ranking y la tarjeta de **Inca Kola 500 ml** (precio, etiqueta de ventas, «380 disponibles»).
@@ -61,7 +63,7 @@ Ritmo: unas 2,3 palabras por segundo. Ensayen cada tramo una vez con cronómetro
 
 ## Tramo 3 · José · 1:55–3:00
 
-**Pantalla y clics:**
+**En pantalla (ya grabado):**
 
 1. **Salir** → pestaña **🧭 Equipo interno** → **gerencia / sie2026** → **Ingresar →**.
 2. Arriba, **📋 Consulta de pedidos** → clic en **WEB-0001 · Comercial Los Olivos** (el primero de la lista).
@@ -76,7 +78,7 @@ Ritmo: unas 2,3 palabras por segundo. Ensayen cada tramo una vez con cronómetro
 
 ## Tramo 4 · David · 3:00–4:00
 
-**Pantalla y clics:**
+**En pantalla (ya grabado):**
 
 1. Arriba, **← Demo de los agentes** → **Recorrido normal** → **▶ Ejecutar los agentes**.
 2. Ir bajando por **Recorrido de los agentes** mientras narra los pasos 5 a 12 (entregas, facturas, abonos, CEO).
@@ -92,7 +94,7 @@ Ritmo: unas 2,3 palabras por segundo. Ensayen cada tramo una vez con cronómetro
 
 ## Tramo 5 · Gianmarco · 4:00–4:15
 
-**Pantalla:** bajar a **Evidencia verificable** (la fila del examen parcial frente a la que crearon los agentes).
+**En pantalla:** bajar a **Evidencia verificable** (la fila del examen parcial frente a la que crearon los agentes).
 
 > La evidencia: una sola ejecución, guardada en la bitácora, coincide en dieciséis de dieciséis verificaciones con el modelo del examen parcial y con nuestro cálculo a mano.
 
@@ -100,7 +102,7 @@ Ritmo: unas 2,3 palabras por segundo. Ensayen cada tramo una vez con cronómetro
 
 ## Tramo 6 · David · 4:15–4:40
 
-**Pantalla:** sección **La decisión es de una persona** (opciones A, B y C). No hacer clic en decidir.
+**En pantalla:** sección **La decisión es de una persona** (opciones A, B y C). No hacer clic en decidir.
 
 > La decisión no la toma el agente: es de la Gerencia de Operaciones. El CEO recomienda la opción A: producir antes doscientos cuarenta paquetes en cada parada de un activo crítico, por unos diecisiete soles, frente a mil ciento veinte soles de margen en riesgo.
 
@@ -108,20 +110,14 @@ Ritmo: unas 2,3 palabras por segundo. Ensayen cada tramo una vez con cronómetro
 
 ## Tramo 7 · Salvador · 4:40–4:55
 
-**Pantalla:** grabarlo antes o después, como cliente **Bodega Don Lucho** (999111222 / demo123): abrir **💬** y preguntar «¿Qué es lo más vendido?»; que se vea la respuesta.
+**En pantalla:** tienda de **Bodega Don Lucho**: se abre **💬**, se pregunta «¿Qué es lo más vendido?» y Gemini responde.
 
 > El cliente también tiene un asistente con inteligencia artificial que responde con sus propios datos, pero no confirma pedidos ni fechas. Las reglas deciden, la IA conversa y las personas aprueban. Gracias.
 
 ---
 
-## Si algo sale distinto en pantalla
-
-- **El pedido no sale como WEB-0001 o ya no hay cupo para los 220:** la tienda tenía pedidos anteriores. Cerrar la app, `reiniciar_portal.bat`, abrir de nuevo y repetir el tramo 2.
-- **Con la IA activa, el texto de un agente está redactado distinto:** es normal (la IA redacta); las cifras y las reglas son las mismas porque las deciden las reglas. No cambien el guion.
-- **La app dice «modo reglas»:** falta el `.env` o la clave; igual funciona todo, pero el tramo 7 se verá con el asistente de reglas.
-
 ## Coherencia con el informe y la carpeta
 
 - Cifras de los tramos 2 y 3: `tienda.detalle_pedido("WEB-0001")` tras `reiniciar_portal.bat` (pruebas en `pruebas/aceptacion/test_portal.py`). Figuras 3 y 4 del informe.
 - Cifras del tramo 4: `python -m sie caso` (16 de 16 conformes). Secciones 5 y 6 del informe.
-- El video base anterior (`generar_video.py`, sin la tienda) queda solo como respaldo.
+- La grabación se hizo con `grabar_tramos.py` y `grabar_tramo7.py` (app real en un navegador automático, tiempos exactos); el video base anterior (`generar_video.py`, sin la tienda) queda solo como respaldo.

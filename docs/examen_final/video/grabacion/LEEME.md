@@ -1,0 +1,6 @@
+# Cómo se grabó el video (16/12/2026)
+
+- `grabar_tramos.py`: levanta la app real (base nueva, sin clave de IA) y la recorre con un navegador automático 1600×900 a escala 1,2 (1920×1080), con cursor visible y los tiempos exactos de cada tramo (50/65/65/60/15/25 s). Graba con el screencast de Chromium. Al pedido de la tienda se le añade una espera de 9,5 s en el navegador solo para que la animación de los seis agentes dure lo que dura la narración; los agentes corren de verdad en el servidor.
+- `grabar_tramo7.py`: tramo 7 (15 s). La pregunta «¿Qué es lo más vendido?» se hizo a Gemini (`gemini-2.5-flash`) en la app de la PC de Salvador, con su `.env`; `respuesta_gemini_pc_16dic.json` guarda las dos respuestas tal cual. Como el navegador de esa PC solo capturaba 800×454, el tramo se grabó en alta resolución con la misma app, mostrando esas respuestas reales.
+- `cortar_tramos.py`, `franjas_y_guion.py`, `componer.py`: cortan los tramos, dibujan las franjas con el nombre de quien habla (y el texto del guion en la versión de ensayo) y unen todo.
+- Resultado: `../GE703_EF_Video_G2_CocaCola_SIN_VOZ.mp4` y `../GE703_EF_Video_G2_ENSAYO_con_guion.mp4` (4:55). Las voces se unen con `../armar_video_final.py`.
