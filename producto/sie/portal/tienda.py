@@ -13,6 +13,7 @@ Cada pedido queda en `portal_pedidos` con la conversación de los agentes para l
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -21,7 +22,7 @@ from typing import Any
 from sie.agentes.base import Evento, nuevo_run_id
 from sie.erp import atp, importes
 from sie.erp.promesa import proxima_reposicion
-from sie.portal.base import CANDADO, RUTA_BITACORA_PORTAL
+from sie.portal.base import CANDADO, RUTA_BITACORA_PORTAL, asegurar_reposiciones
 from sie.supuestos import DESCUENTO_PORTAL, FECHA_PORTAL
 
 CANAL = "TUALI"
@@ -47,7 +48,20 @@ def construir(conn: sqlite3.Connection):
 
 
 def fecha_negocio() -> date:
-    return FECHA_PORTAL
+    """Fecha de negocio del portal: la fecha actual del equipo, para que las promesas de entrega partan de hoy.
+
+    Para reproducir la demo del examen parcial (07/10/2026) se puede fijar con la variable de entorno
+    `SIE_FECHA_PORTAL=2026-10-07` (o `SIE_FECHA_PORTAL=examen`).
+    """
+    fija = os.environ.get("SIE_FECHA_PORTAL", "").strip().lower()
+    if fija in ("examen", "caso", "demo"):
+        return FECHA_PORTAL
+    if fija:
+        try:
+            return date.fromisoformat(fija)
+        except ValueError:
+            pass
+    return date.today()
 
 
 # =========================================================================== catálogo
@@ -63,16 +77,24 @@ def _cliente(conn: sqlite3.Connection, id_cliente: str) -> sqlite3.Row:
 DIAS_RANKING = 30
 UMBRAL_POCAS_UNIDADES = 60
 _ESTADO_VENTA = {"MAS_VENDIDO": "🔥 Más vendido", "TOP": "⭐ Top ventas", "REGULAR": "Venta regular",
-                 "MENOS_VENDIDO": "📉 Menos vendido", "SIN_VENTAS": "Sin ventas recientes"}
+                 "MENOS_VENDIDO": "📉 Menos vendido", "SIN_VENTAS": "Sin ventas este mes"}
 
 
-def ranking(conn: sqlite3.Connection, fecha: date | None = None, dias: int = DIAS_RANKING) -> list[dict[str, Any]]:
-    """Paquetes vendidos por producto en los últimos `dias` hasta la fecha de negocio (pedidos confirmados del ERP,
-    incluidos los de la tienda), con su puesto y estado: más vendido, top, regular, menos vendido o sin ventas."""
+_MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
+          "noviembre", "diciembre")
+
+
+def ranking(conn: sqlite3.Connection, fecha: date | None = None, dias: int | None = None) -> list[dict[str, Any]]:
+    """Paquetes vendidos por producto en el mes en curso, del día 1 hasta la fecha de negocio (pedidos confirmados del
+    ERP, incluidos los de todos los clientes de la tienda), con su puesto y estado: más vendido, top, regular, menos
+    vendido o sin ventas. Se reinicia al empezar cada mes. Con `dias` se usa una ventana móvil de esos días."""
     from sie.web.imagenes import url as url_imagen
 
     fecha = fecha or fecha_negocio()
-    desde = (fecha - timedelta(days=dias - 1)).isoformat()
+    inicio = fecha.replace(day=1) if dias is None else fecha - timedelta(days=dias - 1)
+    desde = inicio.isoformat()
+    periodo = f"{_MESES[fecha.month - 1]} {fecha.year}" if dias is None else f"últimos {dias} días"
+    dias = (fecha - inicio).days + 1
     filas = conn.execute(
         """
         SELECT p.id_producto, p.descripcion, p.familia,
@@ -90,26 +112,28 @@ def ranking(conn: sqlite3.Connection, fecha: date | None = None, dias: int = DIA
     n = len(filas)
     salida = []
     for i, f in enumerate(filas, 1):
-        if i == 1 and f["vendidos"]:
+        if not f["vendidos"]:
+            estado = "SIN_VENTAS"
+        elif i == 1:
             estado = "MAS_VENDIDO"
-        elif i <= 3 and f["vendidos"]:
+        elif i <= 3:
             estado = "TOP"
         elif i > n - 2:
             estado = "MENOS_VENDIDO"
-        elif not f["vendidos"]:
-            estado = "SIN_VENTAS"
         else:
             estado = "REGULAR"
         salida.append({"id_producto": f["id_producto"], "nombre": f["descripcion"].split(" · ")[0],
                        "imagen": url_imagen(f["id_producto"]),
                        "familia": f["familia"], "puesto": i, "vendidos": int(f["vendidos"]), "pedidos": int(f["pedidos"]),
                        "hoy": int(f["hoy"]), "popularidad": round(f["vendidos"] / maximo, 3), "estado_venta": estado,
-                       "estado_venta_texto": _ESTADO_VENTA[estado], "dias": dias})
+                       "estado_venta_texto": _ESTADO_VENTA[estado], "dias": dias,
+                       "periodo": periodo, "desde": desde})
     return salida
 
 
 def catalogo(conn: sqlite3.Connection, id_cliente: str, fecha: date | None = None) -> list[dict[str, Any]]:
     fecha = fecha or fecha_negocio()
+    asegurar_reposiciones(conn, fecha)
     cli = _cliente(conn, id_cliente)
     f = fecha.isoformat()
     productos = conn.execute(
@@ -148,7 +172,8 @@ def catalogo(conn: sqlite3.Connection, id_cliente: str, fecha: date | None = Non
             "estado_stock": "SIN_STOCK" if d.disponible <= 0 else (
                 "POCAS_UNIDADES" if d.disponible < UMBRAL_POCAS_UNIDADES else "DISPONIBLE"),
             **{k: v for k, v in rank.get(p["id_producto"], {}).items()
-               if k in ("puesto", "vendidos", "pedidos", "hoy", "popularidad", "estado_venta", "estado_venta_texto", "dias")},
+               if k in ("puesto", "vendidos", "pedidos", "hoy", "popularidad", "estado_venta", "estado_venta_texto", "dias",
+                        "periodo", "desde")},
         })
     return salida
 

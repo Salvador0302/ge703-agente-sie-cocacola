@@ -37,6 +37,11 @@
 .tabla{width:100%;border-collapse:collapse;font-size:13.5px;margin:8px 0 14px}.tabla th,.tabla td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
 .tabla th{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
 .vacio{color:var(--mut);padding:40px;text-align:center}
+.ultimo{border:0;border-radius:999px;padding:10px 18px;font:inherit;font-weight:800;cursor:pointer;color:#fff;background:linear-gradient(135deg,#f40009,#ff8a00);box-shadow:0 10px 30px -10px rgba(244,0,9,.8)}
+.ultimo small{font-weight:600;opacity:.85;margin-left:6px}
+.traza td:nth-child(3){color:#e9d5ff}.traza td{vertical-align:top}.traza tr{cursor:pointer}.traza tr:hover td{background:rgba(255,255,255,.04)}
+.pregunta{margin:8px 0 4px;padding:10px 14px;border-radius:14px;background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.3);font-size:14.5px}
+.pregunta b{display:block;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#c4b5fd;margin-bottom:2px}
 @media(max-width:1100px){.cons{grid-template-columns:1fr}.lst{position:static;max-height:420px}}
 </style></head><body>
 <canvas id="fx"></canvas>
@@ -50,7 +55,7 @@
   <p class="lead reveal" style="font-size:18px">Cada pedido de la tienda pasó por comercial, mantenimiento, cadena de suministro, logística, finanzas y el CEO. Elija un pedido y haga clic en un agente para ver todo lo que hizo para llegar a la respuesta al cliente.</p>
 </header>
 <div class="panel reveal" style="padding:14px 18px;margin-bottom:16px"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><b>📊 Ranking de productos</b><span class="yo" id="rk-sub"></span></div><div class="chips" id="rk" style="margin-top:10px"></div></div>
-<div class="barra2 reveal"><div class="chips" id="fil"></div><input id="q" placeholder="Buscar cliente, N° de registro o pedido…"><button class="navbtn" id="act">↻ Actualizar</button><span class="yo" id="cuenta"></span></div>
+<div class="barra2 reveal"><div class="chips" id="fil"></div><button class="ultimo" id="ultimo" title="Abrir el pedido más reciente de la tienda y ver su recorrido por los seis agentes">⚡ Último pedido<small id="ultimo-txt"></small></button><input id="q" placeholder="Buscar por código de cliente (CLI-003), nombre, N° de registro o pedido…"><button class="navbtn" id="act">↻ Actualizar</button><span class="yo" id="cuenta"></span></div>
 <div class="cons"><div class="lst" id="lst"></div><div class="det" id="det"><div class="vacio panel">Elija un pedido de la lista.</div></div></div>
 </div>
 <div id="modal" class="modal"><div class="mbox"><button class="cerrar" onclick="$('#modal').classList.remove('on')">✕</button><div id="mcont"></div></div></div>
@@ -61,10 +66,25 @@ let L=[],D=null,sel=null,fil="todos",agSel=null;
 const CL={ACEPTADO:"ok",PROPUESTA:"wait",NO_ACEPTADO:"bad",RECHAZADO_CLIENTE:"neu",HISTORICO:"neu",EN_PROCESO:"wait"};
 fetch("/api/yo").then(r=>r.json()).then(u=>{if(u.nombre)$("#yo").textContent=u.nombre});
 function pintarFil(){$("#fil").innerHTML=FIL.map(f=>`<button class="chip ${f[0]===fil?"on":""}" data-f="${f[0]}">${f[1]}</button>`).join("");$$("#fil .chip").forEach(b=>b.onclick=()=>{fil=b.dataset.f;pintarFil();lista()})}
-async function ranking(){const r=await api("/api/ranking");$("#rk-sub").textContent=`paquetes vendidos en los últimos ${r[0]?.dias||30} días (pedidos confirmados del ERP, incluidos los de la tienda)`;
+async function ranking(){const r=await api("/api/ranking");$("#rk-sub").textContent=`paquetes vendidos en ${r[0]?.periodo||"el mes"}, del ${dm(r[0]?.desde)} a hoy (pedidos confirmados del ERP de todos los clientes, incluidos los de la tienda; se reinicia cada mes)`;
 const C={MAS_VENDIDO:"ok",TOP:"wait",REGULAR:"neu",MENOS_VENDIDO:"bad",SIN_VENTAS:"bad"};
 $("#rk").innerHTML=r.map(p=>`<span class="chip" style="display:inline-flex;gap:8px;align-items:center;cursor:default"><img src="${p.imagen}" style="width:34px;height:26px;object-fit:contain" alt=""><b>${p.puesto}.</b> ${esc(p.nombre)} · ${p.vendidos} paq${p.hoy?` <span style="color:#86efac">↗${p.hoy} hoy</span>`:""} <span class="badge ${C[p.estado_venta]}">${esc(p.estado_venta_texto)}</span></span>`).join("")}
-async function cargar(mantener){ranking().catch(()=>{});L=await api("/api/pedidos");lista();if(sel&&mantener)abrir(sel,true);else if(!sel&&L.length)abrir(L[0].id)}
+async function cargar(mantener){ranking().catch(()=>{});L=await api("/api/pedidos");lista();pintarUltimo();if(sel&&mantener)abrir(sel,true);else if(!sel&&L.length)abrir(L[0].id)}
+const ultimoPortal=()=>L.find(p=>p.origen==="portal");
+function pintarUltimo(){const u=ultimoPortal();$("#ultimo-txt").textContent=u?`${u.id} · ${u.id_cliente} · ${hora(u.cuando)}`:"(sin pedidos aún)"}
+$("#ultimo").onclick=()=>{const u=ultimoPortal();if(!u){toast("Todavía no hay pedidos hechos desde la tienda.");return}fil="todos";$("#q").value="";pintarFil();lista();
+abrir(u.id).then(()=>{const t=$("#traza");(t||$("#det")).scrollIntoView({behavior:"smooth",block:"start"})})};
+/* Qué se le consultó a cada agente: la pregunta que recibió (evento del orquestador) */
+function consulta(p){const lin=(D.lineas||[]).map(l=>`${l.cantidad} × ${String(l.descripcion||"").split(" · ")[0]}`).join(", ");const q=D.cantidad;
+const T={pedido:`El cliente ${D.cliente} (${D.id_cliente}) pide en la tienda ${q} paquetes: ${lin}. ¿Se puede aceptar? Valida cliente, crédito, precio y descuento, dirección y stock disponible (C1–C5, ATP).`,
+revision_capacidad:`¿Hay alguna parada u orden de trabajo en la planta que quite capacidad a estos productos (${lin}) y afecte la fecha de entrega?`,
+revision_abastecimiento:`¿Alcanza el stock del CD para los ${q} paquetes? Si falta, ¿cuándo llega la próxima reposición y cuánto cupo libre tiene?`,
+plan_despacho:`¿En qué fecha y hora se puede despachar a ${D.cliente}, dentro de su horario de entrega y con camión disponible, en una entrega por tramo?`,
+revision_credito:`¿El crédito de ${D.cliente} cubre ${S(D.importe)}? ¿Cómo queda su exposición y cómo se facturará cada entrega?`,
+respuesta_cliente:`Con lo que respondieron comercial, mantenimiento, cadena de suministro, logística y finanzas, ¿qué le respondemos al cliente?`,
+decision_humana:`El cliente respondió a la propuesta en dos entregas: ${D.resultado==="RECHAZADO_CLIENTE"?"la rechaza":"la acepta"}. Registra su decisión en el ERP (EV-05).`};
+return T[p.tipo]||`Evento «${p.tipo}» enviado por ${p.origen}.`}
+function quienPregunta(p){return p.tipo==="pedido"?`Cliente ${D.id_cliente} · tienda`:p.tipo==="decision_humana"?`Cliente ${D.id_cliente} · decisión`:`Orquestador · ${p.origen}`}
 function lista(){const q=$("#q").value.trim().toLowerCase();
 const v=L.filter(p=>(fil==="todos"||(fil==="portal"&&p.origen==="portal")||(fil==="historico"&&p.origen==="historico")||p.resultado===fil)
 &&(!q||[p.id,p.cliente,p.id_pedido,p.id_cliente].join(" ").toLowerCase().includes(q)));
@@ -87,18 +107,22 @@ ${r.entregas&&r.entregas.length&&!["NO_ACEPTADO","RECHAZADO_CLIENTE"].includes(D
 <div class="pipe">${AG.map(([k,n,rr,ic])=>{const ps=por(k),u=ps[ps.length-1];const st=u?(u.estado==="COMPLETADO"?"✔ ":u.estado==="ESCALADO"?"⚠ ":"● ")+u.codigo.toLowerCase().replaceAll("-"," "):"sin participación";
 return`<div class="nodo ${u?"hecho":"sin"} ${agSel===k?"act":""}" data-a="${k}" style="--c:var(--c-${k})"><div class="ic">${ic}</div><b>${n}</b><small>${rr}</small><div class="st">${esc(st)}</div></div>`}).join("")}</div>
 <p class="sub" style="font-size:14px;margin:12px 0 0">Haga clic en un agente o en un mensaje para ver todo lo que hizo.</p><div id="agp"></div>
+<h3 id="traza" style="margin:26px 0 6px;font-size:22px">🔎 Trazabilidad: qué se le consultó a cada agente</h3>
+<p class="sub" style="font-size:14px;margin:0 0 6px">Cliente <b>${esc(D.id_cliente)}</b> · ${esc(D.cliente)} · registro ${esc(D.id)} · ${dm(D.cuando)}/${D.cuando.slice(0,4)} ${hora(D.cuando)}. Haga clic en una fila para ver las reglas del agente.</p>
+<table class="tabla traza"><thead><tr><th>Paso</th><th>Agente</th><th>Qué se le consultó</th><th>Quién pregunta</th><th>Qué respondió</th><th>Código</th></tr></thead><tbody>
+${D.pasos.map(p=>`<tr data-a="${p.agente}"><td>${p.n}</td><td style="color:var(--c-${p.agente});font-weight:800">${esc(p.agente_nombre)}</td><td>${esc(consulta(p))}</td><td>${esc(quienPregunta(p))}</td><td>${esc(p.mensaje)}</td><td><span class="badge ${p.estado==="COMPLETADO"?"ok":p.estado==="ESCALADO"?"bad":"wait"}">${esc(p.codigo)}</span></td></tr>`).join("")}</tbody></table>
 <h3 style="margin:26px 0 0;font-size:22px">Conversación de los agentes</h3><div class="conv">`;
 D.pasos.forEach((p,j)=>{const a=AGN[p.agente]||[p.agente,p.agente_nombre,"","•"];
 h+=`<div class="msgA" data-a="${p.agente}" style="--c:var(--c-${p.agente})"><div class="av">${a[3]}</div><div><div class="hd"><b>${esc(p.agente_nombre)}</b><span class="badge ${p.estado==="COMPLETADO"?"ok":p.estado==="ESCALADO"?"bad":"wait"}">${esc(p.codigo)}</span><small>paso ${p.n} · evento «${esc(p.tipo)}» · ${esc(p.origen)}</small></div><div class="tx">${esc(p.mensaje)}</div></div></div>`;
 (p.orquestador||[]).forEach(o=>h+=`<div class="flecha"><span>↓ ${esc(o.regla||"O")} · ${esc(o.texto)}</span></div>`)});
 if(D.resultado==="PROPUESTA")h+=`<div class="flecha"><span>⏳ O5 · esperando la decisión del cliente (acepta o rechaza en la tienda)</span></div>`;
-h+=`</div></div>`;$("#det").innerHTML=h;$$(".nodo[data-a]").forEach(n=>n.onclick=()=>verAgente(n.dataset.a));$$(".msgA").forEach(m=>m.onclick=()=>verAgente(m.dataset.a));
+h+=`</div></div>`;$("#det").innerHTML=h;$$(".nodo[data-a]").forEach(n=>n.onclick=()=>verAgente(n.dataset.a));$$(".msgA").forEach(m=>m.onclick=()=>verAgente(m.dataset.a));document.querySelectorAll(".traza tr[data-a]").forEach(m=>m.onclick=()=>verAgente(m.dataset.a));
 $$(".idl").forEach(e=>e.onclick=()=>erp(e.dataset.id));tilt(".nodo");if(agSel)verAgente(agSel,true)}
 function regla(x,k){return`<li style="animation-delay:${k*50}ms"><span class="mk ${x.ok===true?"v":x.ok===false?"f":"n"}">${x.ok===true?"✔ ":x.ok===false?"✖ ":""}${esc(x.paso.split(" ")[0])}</span><div><span class="quien">${esc(x.agente_nombre)}</span>${esc(x.paso.includes(" ")&&x.ok!==null?x.paso.split(" ").slice(1).join(" ")+": ":"")}${esc(x.texto)}${x.escalado_a?` <b style="color:#fcd34d">→ ${esc(x.escalado_a)}</b>`:""}</div></li>`}
 function verAgente(a,quieto){agSel=a;$$(".nodo[data-a]").forEach(n=>n.classList.toggle("act",n.dataset.a===a));const ps=D.pasos.filter(p=>p.agente===a);const ag=AGN[a];
 let h=`<div class="agp" style="--c:var(--c-${a})"><h3>${ag[3]} ${ag[1]}</h3><div class="sub" style="font-size:14px;margin:4px 0 0">${ps.length?`${ps.length} intervención${ps.length>1?"es":""} en este pedido`:"No participó en este pedido."}</div>`;
 ps.forEach(p=>{h+=`<div class="blk"><div class="hd" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="num" style="background:var(--c)">Paso ${p.n}</span><span class="badge ${p.estado==="COMPLETADO"?"ok":p.estado==="ESCALADO"?"bad":"wait"}">${esc(p.estado)} · ${esc(p.codigo)}</span><small style="color:var(--mut)">evento «${esc(p.tipo)}» · ${esc(p.origen)} · fecha de negocio ${dm(p.fecha)}</small></div>
-<p class="msg">${esc(p.mensaje)}</p>${p.interpretacion?`<div class="ia"><div class="tt">✦ Interpretación del pedido · ${esc(p.interpretacion.modo)}</div>${esc(p.interpretacion.texto)}${p.interpretacion.herramientas?.length?`<div class="tools">${p.interpretacion.herramientas.map(t=>`<span>${esc(t)}</span>`).join("")}</div>`:""}</div>`:""}
+<div class="pregunta"><b>❓ Se le consultó · ${esc(quienPregunta(p))}</b>${esc(consulta(p))}</div><p class="msg"><b style="color:var(--mut);font-size:12px;letter-spacing:.08em">RESPONDIÓ:</b> ${esc(p.mensaje)}</p>${p.interpretacion?`<div class="ia"><div class="tt">✦ Interpretación del pedido · ${esc(p.interpretacion.modo)}</div>${esc(p.interpretacion.texto)}${p.interpretacion.herramientas?.length?`<div class="tools">${p.interpretacion.herramientas.map(t=>`<span>${esc(t)}</span>`).join("")}</div>`:""}</div>`:""}
 <ul class="reglas">${p.reglas.map(regla).join("")}</ul>${p.escalamiento?`<div class="decide"><b>● Escalado a: ${esc(p.escalamiento.responsable)}</b><div>${esc(p.escalamiento.causa)}</div><div style="color:var(--mut);font-size:13px">${esc(p.escalamiento.id)}</div></div>`:""}
 ${(p.orquestador||[]).map(o=>`<div class="flecha" style="margin:10px 0 0"><span>↓ ${esc(o.regla||"O")} · ${esc(o.texto)}</span></div>`).join("")}</div>`});
 h+=`</div>`;$("#agp").innerHTML=h;if(!quieto)$("#agp").scrollIntoView({behavior:"smooth",block:"nearest"})}
@@ -114,5 +138,5 @@ $("#det").innerHTML=`<div class="panel"><div class="cabd"><h2>${esc(D.id)}</h2><
 <h3>Facturas</h3>${D.facturas.length?`<table class="tabla"><tbody>${D.facturas.map(f=>`<tr><td>${idl(f.id_factura)}</td><td>${esc(f.numero_documento)}</td><td>${esc(f.fecha_emision)}</td><td>${S(f.importe_total)}</td></tr>`).join("")}</tbody></table>`:'<p class="sub">Sin facturas al 07/10.</p>'}</div>`;
 $$(".idl").forEach(e=>e.onclick=()=>erp(e.dataset.id))}
 $("#q").oninput=lista;$("#act").onclick=()=>cargar(true);addEventListener("keydown",e=>{if(e.key==="Escape")$("#modal").classList.remove("on")});
-pintarFil();revelar();iaPill();cargar().catch(e=>toast(e.message));setInterval(()=>{if(!document.hidden)api("/api/pedidos").then(n=>{if(n.length!==L.length||JSON.stringify(n.map(x=>x.resultado))!==JSON.stringify(L.map(x=>x.resultado))){L=n;lista();if(sel)abrir(sel,true)}}).catch(()=>{})},8000);
+pintarFil();revelar();iaPill();cargar().catch(e=>toast(e.message));setInterval(()=>{if(!document.hidden)api("/api/pedidos").then(n=>{if(n.length!==L.length||JSON.stringify(n.map(x=>x.resultado))!==JSON.stringify(L.map(x=>x.resultado))){const nuevo=n.find(x=>x.origen==="portal"&&!L.some(y=>y.id===x.id));L=n;lista();pintarUltimo();if(sel)abrir(sel,true);if(nuevo)toast(`🛒 Nuevo pedido ${nuevo.id} de ${nuevo.cliente} (${nuevo.id_cliente}). Pulse «⚡ Último pedido» para ver su recorrido.`)}}).catch(()=>{})},8000);
 </script></body></html>

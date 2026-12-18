@@ -1,7 +1,7 @@
 """Base del portal: ERP/CRM simulado persistente + cuentas de usuario + registro de pedidos web.
 
-- Archivo `datos/portal_sie.sqlite3`. Se crea UNA vez con el seed al día de la fecha del portal (07/10/2026, el día del
-  caso del examen parcial) y se reutiliza: los pedidos que hacen los clientes quedan en el ERP y reducen la
+- Archivo `datos/portal_sie.sqlite3`. Se crea UNA vez con el seed cortado al 07/10/2026 (el día del caso del examen
+  parcial) y se reutiliza. Los pedidos nuevos usan la fecha actual del sistema (`tienda.fecha_negocio`): los pedidos que hacen los clientes quedan en el ERP y reducen la
   disponibilidad de los siguientes, aunque se cierre la app.
 - `usuarios`: cuentas de clientes (celular ficticio) y usuarios internos. La clave se guarda con PBKDF2-SHA256 y sal;
   nunca en texto plano.
@@ -18,7 +18,7 @@ import secrets
 import shutil
 import sqlite3
 import threading
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from sie.config import RAIZ
@@ -98,19 +98,29 @@ def _cuentas_iniciales(conn: sqlite3.Connection) -> None:
             _crear_usuario(conn, usuario, nombre, "interno", CLAVE_INTERNOS)
 
 
-def _reposiciones_simuladas(conn: sqlite3.Connection) -> None:
-    """Una reposición didáctica por SKU sin ingreso planificado (REP-SIM-…), para poder prometer saldos."""
-    llegada = (FECHA_PORTAL + timedelta(days=DIAS_REPOSICION_SIMULADA)).isoformat()
+def asegurar_reposiciones(conn: sqlite3.Connection, fecha: date) -> None:
+    """Una reposición didáctica por SKU sin ingreso planificado desde `fecha` (REP-SIM-…), para poder prometer saldos.
+
+    Se llama con la fecha de negocio del portal (la fecha actual): si la fecha avanza y la reposición anterior ya
+    pasó, se programa una nueva a `DIAS_REPOSICION_SIMULADA` días de hoy. Nunca duplica ni pisa una existente.
+    """
+    llegada = fecha + timedelta(days=DIAS_REPOSICION_SIMULADA)
+    sufijo = "" if fecha == FECHA_PORTAL else f"-{llegada:%Y%m%d}"  # el ID del caso del examen no cambia
     with conn:
         for p in conn.execute("SELECT id_producto FROM productos WHERE estado_producto = 'Activo'").fetchall():
             existe = conn.execute("SELECT 1 FROM plan_reposicion WHERE id_producto = ? AND "
                                   "COALESCE(fecha_reprogramada, fecha_plan_original) >= ?",
-                                  (p["id_producto"], FECHA_PORTAL.isoformat())).fetchone()
+                                  (p["id_producto"], fecha.isoformat())).fetchone()
             if not existe:
                 conn.execute("INSERT OR IGNORE INTO plan_reposicion (id_reposicion, id_producto, id_almacen_origen, "
                              "id_almacen_destino, cantidad, fecha_plan_original, estado, sintetico) "
                              "VALUES (?, ?, 'ALM-002', 'ALM-001', ?, ?, 'Programada', 1)",
-                             (f"REP-SIM-{p['id_producto']}", p["id_producto"], REPOSICION_SIMULADA_PAQ, llegada))
+                             (f"REP-SIM-{p['id_producto']}{sufijo}", p["id_producto"], REPOSICION_SIMULADA_PAQ,
+                              llegada.isoformat()))
+
+
+def _reposiciones_simuladas(conn: sqlite3.Connection) -> None:
+    asegurar_reposiciones(conn, FECHA_PORTAL)
 
 
 def conectar_portal(ruta: Path | str | None = None) -> sqlite3.Connection:

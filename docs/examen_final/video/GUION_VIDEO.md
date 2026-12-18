@@ -25,7 +25,9 @@ Rúbrica: 0:00–1:00 empresa, problema, evento y resultado esperado · 1:00–4
 5. Si se pasan unos segundos del tiempo de su tramo, no importa: al unir, se recortan los silencios y, si hace falta, se acelera un poco (máx. 8 %). Si se pasan mucho, hablen un poco más rápido; no cambien las cifras.
 6. Manden los 7 audios a Salvador. Se unen con `python docs/examen_final/video/armar_video_final.py <carpeta_de_audios>` (necesita ffmpeg) o se los pasa a Claude para que los una.
 
-Sobre la IA en el video: los tramos 1 a 6 se grabaron sin clave de Gemini, por eso arriba dice «Sin API key · modo reglas»; las decisiones y cifras son las mismas porque las toman las reglas. El tramo 7 muestra la respuesta real que dio Gemini (`gemini-2.5-flash`) en la PC de Salvador el 16/12, a la pregunta «¿Qué es lo más vendido?» de Bodega Don Lucho. Si preguntan, esa es la explicación.
+Sobre la fecha: la tienda usa la fecha de hoy (el video se grabó con el viernes 18/12/2026); el caso integrado del examen parcial conserva sus fechas de octubre. Antes del tramo 2 se registraron en la tienda cinco compras del día de otros clientes (sin Inca Kola 500 ml) para que el ranking del mes no esté vacío.
+
+Sobre la IA en el video: los tramos 1 a 6 se grabaron sin clave de Gemini, por eso arriba dice «Sin API key · modo reglas»; las decisiones y cifras son las mismas porque las toman las reglas. El tramo 7 muestra la respuesta real que dio Gemini (`gemini-2.5-flash`) en la PC de Salvador el 18/12, con la versión 5.2 y el mismo estado de la tienda, a la pregunta «¿Qué es lo más vendido?» de Bodega Don Lucho. En esa PC, el pedido de Los Olivos con Gemini dio las mismas fechas e importes que en el video. Si preguntan, esa es la explicación.
 
 ---
 
@@ -35,11 +37,9 @@ Sobre la IA en el video: los tramos 1 a 6 se grabaron sin clave de Gemini, por e
 
 > Somos el grupo dos de Sistemas Integrados Empresariales. Trabajamos Coca-Cola en el Perú, a través de Arca Continental Lindley, en el canal tradicional: bodegas y mayoristas que piden por la app TUALI, al preventista o por teléfono.
 >
-> El problema: una parada de mantenimiento llega hasta el cliente. Si nadie lo conecta, se promete lo que no hay, y la venta se factura y se cobra tarde.
+> El problema: cuando falta stock, por ejemplo por una parada de mantenimiento, eso llega hasta el cliente. Si nadie lo conecta, se promete lo que no hay, y la venta se factura y se cobra tarde.
 >
-> Nuestro caso: el 3 de octubre empieza la orden de trabajo ciento siete, noventa y seis horas de parada en la llenadora. El 7, Comercial Los Olivos pide seiscientos paquetes de Inca Kola.
->
-> Esperamos tres cosas: una respuesta realista en el momento, entregas facturadas y cobradas, y una decisión clara para la gerencia.
+> Lo mostramos en dos partes: hoy, un cliente pide en nuestra tienda y seis agentes le responden con fechas reales; y el caso del examen parcial, donde una parada de noventa y seis horas en la llenadora obliga a entregar en dos partes, que seguimos hasta el cobro.
 
 ---
 
@@ -47,17 +47,16 @@ Sobre la IA en el video: los tramos 1 a 6 se grabaron sin clave de Gemini, por e
 
 **En pantalla (ya grabado), en este orden:**
 
-1. Pestaña **🛒 Soy cliente** → tocar la cuenta **Comercial Los Olivos** (999333444 / demo123) → **Ingresar →**.
-2. Mostrar un momento el ranking y la tarjeta de **Inca Kola 500 ml** (precio, etiqueta de ventas, «380 disponibles»).
-3. En Inca Kola 500 ml escribir **600** → **Revisar mi pedido** → **✔ Confirmar pedido**.
-4. Dejar que corra la animación de los seis agentes.
-5. Cuando aparezca «Te proponemos 2 entregas», pasar el mouse por las dos entregas → **✔ Aceptar estas fechas** → se ve «Pedido confirmado».
+1. Pestaña **🛒 Soy cliente** → cuenta **Comercial Los Olivos** → **Ingresar →**. Arriba dice «Hoy: viernes 18/12/2026».
+2. El ranking de ventas del mes (con las compras del día de otros clientes) y la tarjeta de **Inca Kola 500 ml** con «380 disponibles».
+3. Se escribe **600** → **Revisar mi pedido** → **✔ Confirmar pedido** → animación de los seis agentes.
+4. «Te proponemos 2 entregas»: 380 el lunes 21/12 y 220 el miércoles 23/12 → **✔ Aceptar estas fechas** → «Pedido confirmado».
 
-> Entro como el cliente, Comercial Los Olivos, con su celular y su clave. La tienda le muestra su precio mayorista con cinco por ciento de descuento, qué productos se venden más y lo disponible hoy en el centro de distribución: de Inca Kola quinientos mililitros hay trescientos ochenta.
+> Entro como el cliente, Comercial Los Olivos, con su celular y su clave. La tienda trabaja con la fecha de hoy, viernes dieciocho de diciembre. Le muestra su precio con cinco por ciento de descuento, el ranking de ventas del mes y lo disponible hoy en el centro de distribución: de Inca Kola quinientos mililitros hay trescientos ochenta.
 >
-> Pido seiscientos y confirmo. Ahora el pedido recorre los seis agentes: comercial lo valida con el ERP, mantenimiento revisa paradas, cadena de suministro ve de dónde sale cada paquete, logística arma el despacho, finanzas revisa el crédito y el CEO responde.
+> Pido seiscientos y confirmo. El pedido recorre los seis agentes: comercial lo valida con el ERP, mantenimiento revisa paradas, cadena de suministro ve de dónde sale cada paquete, logística arma el despacho, finanzas revisa el crédito y el CEO responde.
 >
-> La respuesta: no se puede entregar todo en una fecha por la parada de mantenimiento; le proponen trescientos ochenta el viernes nueve y doscientos veinte el lunes doce. La decisión es del cliente. Acepto, y recién ahí el ERP crea el pedido.
+> La respuesta: no se puede entregar todo en una fecha; le proponen trescientos ochenta el lunes veintiuno y doscientos veinte el miércoles veintitrés, con la próxima reposición. La decisión es del cliente. Acepto, y recién ahí el ERP crea el pedido.
 
 ---
 
@@ -65,14 +64,13 @@ Sobre la IA en el video: los tramos 1 a 6 se grabaron sin clave de Gemini, por e
 
 **En pantalla (ya grabado):**
 
-1. **Salir** → pestaña **🧭 Equipo interno** → **gerencia / sie2026** → **Ingresar →**.
-2. Arriba, **📋 Consulta de pedidos** → clic en **WEB-0001 · Comercial Los Olivos** (el primero de la lista).
-3. Mostrar la respuesta al cliente → bajar hasta la franja **Orquestador · O6 … O11** y los seis agentes.
-4. Clic en **Mantenimiento**, luego en **Cadena de suministro**, luego en **CEO** (mientras lo menciona).
+1. **Salir** → **🧭 Equipo interno** → **gerencia** → **Ingresar →** → **📋 Consulta de pedidos**.
+2. **⚡ Último pedido** abre el de Comercial Los Olivos.
+3. La tabla **🔎 Trazabilidad: qué se le consultó a cada agente**, fila por fila, y al final el detalle del **CEO**.
 
-> Ahora entro como equipo interno y abro la consulta de pedidos: están todos, del más reciente al más antiguo. Elijo el de Los Olivos. Arriba, la respuesta exacta que recibió el cliente; abajo, cómo se construyó.
+> Ahora entro como equipo interno y abro la consulta de pedidos: están todos, del más reciente al más antiguo. Con «Último pedido» abro el de Los Olivos. Esta tabla es la trazabilidad: qué se le consultó a cada agente, quién preguntó y qué respondió. El orquestador no decide el negocio: pasa el expediente con sus reglas, de la O6 a la O11.
 >
-> El orquestador no decide el negocio: pasa el expediente de un agente a otro con sus reglas, de la O6 a la O11. Mantenimiento encontró la orden ciento siete: doscientos cuarenta paquetes sin producir hasta el doce de octubre. Cadena de suministro calculó cuatrocientos dos físicos menos veintidós reservados: trescientos ochenta; y respaldó los doscientos veinte restantes con la reposición del doce, que tiene cupo libre. Logística: un camión cada día, llegada a las siete y veinte. Finanzas: el crédito queda en sesenta y nueve por ciento del límite. Y el CEO solo propone porque las cinco áreas están conformes y cubren los seiscientos.
+> Comercial: el ERP solo confirma trescientos ochenta. Mantenimiento: hoy ninguna parada afecta al producto. Cadena de suministro: cuatrocientos dos físicos menos veintidós reservados, trescientos ochenta; y los doscientos veinte se respaldan con la reposición del veintitrés, que trae doscientos cuarenta con cupo libre. Logística: un camión cada día, llegada a las siete y veinte. Finanzas: el crédito queda en sesenta y nueve por ciento del límite. Y el CEO solo propone porque todos están conformes.
 
 ---
 
@@ -80,15 +78,13 @@ Sobre la IA en el video: los tramos 1 a 6 se grabaron sin clave de Gemini, por e
 
 **En pantalla (ya grabado):**
 
-1. Arriba, **← Demo de los agentes** → **Recorrido normal** → **▶ Ejecutar los agentes**.
-2. Ir bajando por **Recorrido de los agentes** mientras narra los pasos 5 a 12 (entregas, facturas, abonos, CEO).
-3. Terminar en **Resultado del caso**.
+1. **← Demo de los agentes** → **Recorrido normal** → **▶ Ejecutar los agentes**.
+2. El **Recorrido de los agentes** avanza del paso 1 al 12 (parada, reposición, pedido, entregas, facturas, abonos, CEO).
+3. Termina en **Resultado del caso**.
 
-> Después de aceptar, el pedido tiene que entregarse y cobrarse. Lo mostramos en el caso integrado, que reproduce el mismo faltante con el pedido telefónico PED-002 del examen parcial, por trece mil doscientos ochenta y siete soles.
+> Ahora el caso del examen parcial, donde el faltante tiene una causa de planta. El tres de octubre, la orden de trabajo ciento siete para la llenadora noventa y seis horas: doscientos cuarenta paquetes menos, y la reposición pasa al doce. El pedido telefónico PED-002 de Los Olivos recibe la misma promesa en dos entregas.
 >
-> Logística entrega trescientos ochenta el nueve, con prueba de entrega firmada. Finanzas factura solo lo entregado: ocho mil cuatrocientos quince soles, que vencen el veinticuatro. El doce llega la reposición, cadena la recibe y logística entrega los doscientos veinte restantes: segunda factura por cuatro mil ochocientos setenta y dos soles. Llegan los dos abonos del banco y se concilian por referencia e importe.
->
-> Con el pedido cobrado, el orquestador pasa el caso al CEO: sesenta y tres por ciento a tiempo, tres días de venta diferida y la causa raíz en la parada.
+> Logística entrega trescientos ochenta el nueve, con prueba de entrega; finanzas factura solo lo entregado: ocho mil cuatrocientos quince soles. El doce llega la reposición y se entregan los doscientos veinte restantes, con su segunda factura. Los dos abonos se concilian por referencia e importe, y el CEO recibe el caso: sesenta y tres por ciento a tiempo y la causa raíz en la parada.
 
 ---
 

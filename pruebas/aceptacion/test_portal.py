@@ -21,6 +21,7 @@ def conn(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.setenv("AGENT_MODE", "reglas")
+    monkeypatch.setenv("SIE_FECHA_PORTAL", "examen")  # mismas cifras que el caso del examen parcial (07/10/2026)
     return base.abrir(":memory:")
 
 
@@ -67,6 +68,51 @@ def test_propuesta_en_dos_entregas_y_saldo_sin_respaldo(conn):
     r3 = tienda.decidir(conn, lucho, r3["id_registro"], False)
     assert r3["resultado"] == "RECHAZADO_CLIENTE"
     assert tienda.detalle_pedido(conn, r3["id_registro"])["id_pedido"] is None
+
+
+def test_fecha_de_negocio_es_la_fecha_actual(monkeypatch):
+    from datetime import date
+
+    monkeypatch.delenv("SIE_FECHA_PORTAL", raising=False)
+    assert tienda.fecha_negocio() == date.today()
+    monkeypatch.setenv("SIE_FECHA_PORTAL", "2027-03-01")
+    assert tienda.fecha_negocio() == date(2027, 3, 1)
+
+
+def test_promesa_parte_de_la_fecha_actual_y_no_ofrece_fechas_pasadas(monkeypatch):
+    from datetime import date
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setenv("AGENT_MODE", "reglas")
+    monkeypatch.setenv("SIE_FECHA_PORTAL", "2026-12-17")
+    conn = base.abrir(":memory:")
+    r = tienda.registrar_pedido(conn, _u(conn, "999111222"), {"PRD-001": 10})
+    assert r["resultado"] == "ACEPTADO" and "18/12/2026" in r["mensaje"]
+    r = tienda.registrar_pedido(conn, _u(conn, "999333444"), {"PRD-001": 600})
+    assert r["resultado"] == "PROPUESTA"
+    assert all(date.fromisoformat(e["fecha"]) > date(2026, 12, 17) for e in r["entregas"])
+    assert r["entregas"][-1]["fecha"] == "2026-12-22"  # reposición simulada a 5 días de hoy
+
+
+def test_ranking_es_del_mes_en_curso_y_se_reinicia_al_cerrar_el_mes(monkeypatch):
+    from datetime import date
+
+    monkeypatch.setenv("AGENT_MODE", "reglas")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setenv("SIE_FECHA_PORTAL", "2026-12-17")
+    conn = base.abrir(":memory:")
+    assert all(r["vendidos"] == 0 and r["estado_venta"] == "SIN_VENTAS" for r in tienda.ranking(conn))  # octubre no cuenta
+    tienda.registrar_pedido(conn, _u(conn, "999111222"), {"PRD-007": 30})
+    monkeypatch.setenv("SIE_FECHA_PORTAL", "2026-12-28")
+    tienda.registrar_pedido(conn, _u(conn, "999333444"), {"PRD-007": 20, "PRD-002": 5})
+    r = {x["id_producto"]: x for x in tienda.ranking(conn)}
+    assert r["PRD-007"]["vendidos"] == 50 and r["PRD-007"]["puesto"] == 1 and r["PRD-007"]["estado_venta"] == "MAS_VENDIDO"
+    assert r["PRD-007"]["periodo"] == "diciembre 2026" and r["PRD-007"]["desde"] == "2026-12-01"
+    monkeypatch.setenv("SIE_FECHA_PORTAL", "2027-01-02")
+    assert all(x["vendidos"] == 0 for x in tienda.ranking(conn))  # nuevo mes, ranking en cero
+    assert tienda.ranking(conn, date(2026, 12, 31))[0]["vendidos"] == 50
 
 
 def test_credito_bloqueado_y_cliente_pendiente_no_se_aceptan(conn):
@@ -135,7 +181,9 @@ def test_app_web_login_y_permisos_por_rol(conn):
 def test_ranking_de_ventas_se_actualiza_con_los_pedidos(conn):
     antes = {r["id_producto"]: r for r in tienda.ranking(conn)}
     assert antes["PRD-001"]["estado_venta"] == "MAS_VENDIDO" and antes["PRD-001"]["puesto"] == 1
-    assert sum(r["estado_venta"] == "MENOS_VENDIDO" for r in antes.values()) == 2
+    # Los dos últimos puestos: «menos vendido» si vendieron algo en el mes, «sin ventas» si no vendieron nada.
+    ultimos = sorted(antes.values(), key=lambda r: r["puesto"])[-2:]
+    assert all(r["estado_venta"] in ("MENOS_VENDIDO", "SIN_VENTAS") for r in ultimos)
     tienda.registrar_pedido(conn, _u(conn, "999111222"), {"PRD-007": 120})
     despues = {r["id_producto"]: r for r in tienda.ranking(conn)}
     assert despues["PRD-007"]["vendidos"] == 120 and despues["PRD-007"]["hoy"] == 120

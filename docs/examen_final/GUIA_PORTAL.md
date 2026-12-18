@@ -9,7 +9,7 @@
 | Elegir **Comercial Los Olivos** (999333444 / demo123) → Ingresar | «El cliente entra a su tienda: precio de su lista mayorista, 5 % de descuento y lo disponible hoy en el CD.» |
 | En Inca Kola 500 ml poner **600** → Revisar mi pedido → Confirmar | «Aún no se envió nada. Al confirmar, el CRM arma la cotización y el pedido entra al orquestador.» |
 | Mostrar la animación de los seis agentes | «Comercial lo valida con el ERP; mantenimiento revisa paradas; cadena, de dónde sale cada paquete; logística, camión y hora; finanzas, crédito y facturas; el CEO responde.» |
-| Leer la propuesta: 380 el viernes 09/10 y 220 el lunes 12/10 | «Hay 380 en el CD porque la parada de la llenadora dejó de producir 240; el saldo llega con la reposición del 12/10.» |
+| Leer la propuesta (con la fecha de hoy; el 18/12/2026 sale 380 el lunes 21/12 y 220 el miércoles 23/12) | «Hoy hay 380 en el CD; el saldo llega con la próxima reposición, a 5 días, que tiene cupo libre. La tienda trabaja con la fecha actual; con `SIE_FECHA_PORTAL=examen` reproduce el 07/10/2026 del examen parcial, donde la causa es la parada de la llenadora (380 el 09/10 y 220 el 12/10).» |
 | **Aceptar estas fechas** | «La decisión es del cliente (O5). Al aceptar, el ERP crea el pedido con dos entregas (EV-05) y el CEO confirma.» |
 
 En la tienda también se ve: las **imágenes referenciales** de cada producto (ilustraciones propias, sin logos de marca), la etiqueta de **estado de ventas** (🔥 más vendido, ⭐ top ventas, venta regular, 📉 menos vendido) con su barra de popularidad, el **ranking de ventas** de los últimos 30 días (se mueve con cada pedido: «↗ 24 hoy») y los filtros «Más vendidos / Menos vendidos / Menor precio / Más disponibles».
@@ -25,7 +25,7 @@ Otros clientes para probar: **Bodega Don Lucho** (999111222) con pocos paquetes 
 | Salir → «Equipo interno» → **gerencia / sie2026** | «El equipo entra a la demo del caso integrado y a la consulta.» |
 | **📋 Consulta de pedidos** | «Todos los pedidos, del más reciente al más antiguo: los de la tienda y los históricos del modelo.» |
 | Elegir el pedido de Los Olivos | «Arriba, la respuesta exacta que recibió el cliente. Abajo, la conversación: cada agente pasa el expediente al siguiente con una regla del orquestador (O6 a O10).» |
-| Clic en **Cadena de suministro** | «S6: 402 − 22 = 380 disponibles para 600. S7: faltan 220 y REP-2026-041 trae 240 con cupo libre: el saldo tiene respaldo.» |
+| Clic en **Cadena de suministro** (o la fila 3 de la tabla de trazabilidad) | «S6: 402 − 22 = 380 disponibles para 600. S7: faltan 220 y la próxima reposición trae 240 con cupo libre: el saldo tiene respaldo.» |
 | Clic en **CEO** | «K7 y K8: solo ofrece la propuesta si las cinco áreas están conformes y cubre todo lo pedido. Luego O11: la aceptación vuelve al CEO.» |
 | Clic en **PED-…** (Pedido ERP) | «Y este es el pedido que creó el ERP en la base: no es una tabla impresa.» |
 

@@ -1,16 +1,21 @@
 """Graba los tramos 1-6 de la app real (CDP screencast) con tiempos exactos."""
 import os, sys, threading, time, json, base64
-DB = "/tmp/vid/portal.sqlite3"
+DB = "/tmp/vid2/portal.sqlite3"
+os.environ["SIE_FECHA_PORTAL"] = "2026-12-18"
+os.environ["AGENT_MODE"] = "reglas"
 os.environ["SIE_PORTAL_DB"] = DB
 for k in ("GEMINI_API_KEY", "ANTHROPIC_API_KEY", "LLM_PROVEEDOR"): os.environ.pop(k, None)
 if os.path.exists(DB): os.remove(DB)
-sys.path.insert(0, "/home/claude/ge703-agente-sie-cocacola/producto")
+sys.path.insert(0, "/home/claude/ge703-agente-sie-cocacola/producto"); sys.path.insert(0, "/tmp/vid2")
 from sie.web import servidor
-threading.Thread(target=servidor.servir, kwargs={"puerto": 8811, "abrir": False}, daemon=True).start()
+from sie.portal import base as _b
+import previas
+print("previas", previas.hacer(_b.abrir()))
+threading.Thread(target=servidor.servir, kwargs={"puerto": 8821, "abrir": False}, daemon=True).start()
 time.sleep(2)
 from playwright.sync_api import sync_playwright
-U = "http://127.0.0.1:8811"
-OUT = "/tmp/vid/rec"; os.makedirs(OUT, exist_ok=True)
+U = "http://127.0.0.1:8821"
+OUT = "/tmp/vid2/rec"; os.makedirs(OUT, exist_ok=True)
 SHOTS = len(sys.argv) > 1 and sys.argv[1] == "shots"
 DUR = [50, 65, 65, 60, 15, 25]
 
@@ -92,12 +97,17 @@ with sync_playwright() as p:
     ir(pg.locator("#demo .chip", has_text="gerencia").or_(pg.locator("#demo .chip").first)); pg.wait_for_timeout(600)
     ir("#go"); pg.wait_for_timeout(2200)
     ir(pg.get_by_text("Consulta de pedidos").first); pg.wait_for_timeout(2200); foto("t3a")
-    hasta(9); ir(pg.locator("#lst > *").first); pg.wait_for_timeout(2000); foto("t3b")
-    hasta(19); suave("document.querySelector('#agp')", extra=330); pg.wait_for_timeout(2000); foto("t3c")
-    det = pg.locator("#det")
-    for t_, nom in ((27, "mantenimiento"), (33, "cadena_suministro"), (44, "logistica"), (49, "finanzas_operativas"), (56, "ceo")):
-        hasta(t_); ir(f'.nodo[data-a="{nom}"]'); pg.wait_for_timeout(1200); foto("t3_"+nom)
-    foto("t3d"); hasta(DUR[2])
+    hasta(10); ir("#ultimo"); pg.wait_for_timeout(2500); foto("t3b")
+    hasta(15); suave("document.querySelector('#traza')", extra=80); pg.wait_for_timeout(1800); foto("t3c")
+    filas = pg.locator(".traza tbody tr")
+    for t_, k in ((27, 0), (31, 1), (35, 2), (45, 3), (50, 4)):
+        hasta(t_)
+        pg.evaluate(f"document.querySelectorAll('.traza tbody tr')[{k}].scrollIntoView({{behavior:'smooth',block:'center'}})")
+        pg.wait_for_timeout(700); ir(filas.nth(k), click=False, pasos=18)
+        if k == 2: foto("t3d")
+    hasta(55); pg.evaluate("document.querySelectorAll('.traza tbody tr')[5].scrollIntoView({behavior:'smooth',block:'center'})")
+    pg.wait_for_timeout(700); ir(filas.nth(5)); pg.wait_for_timeout(2500); foto("t3e")
+    hasta(DUR[2])
     # ---------------- Tramo 4 · demo del caso (60 s)
     inicio(4)
     ir(pg.get_by_text("Demo de los agentes").first); pg.wait_for_timeout(2200)
@@ -105,17 +115,15 @@ with sync_playwright() as p:
     ir("#ejecutar"); pg.wait_for_timeout(4000); foto("t4a")
     hasta(8)
     suave("document.querySelector('#play').closest('section')", extra=20); pg.wait_for_timeout(1500); foto("t4b")
-    # avanzar a paso 5 y luego 5 -> 12 con la vista fija en la tarjeta del paso
     def sig():
         pg.evaluate("document.querySelector('#sig').click()")
         pg.wait_for_timeout(350)
         suave("document.querySelector('#play').closest('section')", extra=20)
     mover(1450, 640, 20)
-    for _ in range(4): sig(); pg.wait_for_timeout(250)
-    for k, t_ in enumerate((12, 18, 24, 30, 36, 42, 48)):
+    for k, t_ in enumerate((13, 17, 21, 26, 29, 32, 35, 38, 42, 45, 49)):
         hasta(t_); sig()
-        if k == 3: pg.wait_for_timeout(800); foto("t4c")
-    hasta(53); suave("document.querySelector('#s-kpi')", extra=20); pg.wait_for_timeout(2000); foto("t4d")
+        if k == 1: pg.wait_for_timeout(800); foto("t4c")
+    hasta(54); suave("document.querySelector('#s-kpi')", extra=20); pg.wait_for_timeout(2000); foto("t4d")
     hasta(DUR[3])
     # ---------------- Tramo 5 · evidencia (15 s)
     inicio(5); suave("document.querySelector('#s-ver')", extra=20); pg.wait_for_timeout(2500); foto("t5"); hasta(DUR[4])

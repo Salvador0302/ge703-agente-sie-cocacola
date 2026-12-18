@@ -5,9 +5,9 @@ def font(w, s): return ImageFont.truetype(F + {"b": "Inter-Bold.otf", "s": "Inte
 W, H = 1920, 1080
 TR = [  # (quien, tema, duracion)
     ("Salvador Barrionuevo", "Contexto, problema y evento", 50),
-    ("Gianmarco Leandro", "El cliente pide en la tienda", 65),
-    ("José Cornejo", "Consulta: orquestador y seis agentes", 65),
-    ("David Urbano", "De la entrega al cobro y al CEO", 60),
+    ("Gianmarco Leandro", "El cliente pide en la tienda (hoy)", 65),
+    ("José Cornejo", "Consulta: trazabilidad de los seis agentes", 65),
+    ("David Urbano", "Caso del examen parcial: de la parada al cobro", 60),
     ("Gianmarco Leandro", "Evidencia verificable", 15),
     ("David Urbano", "La decisión es de una persona", 25),
     ("Salvador Barrionuevo", "Asistente con IA y cierre", 15),
@@ -23,7 +23,7 @@ def lower(i):
     d.rounded_rectangle((x0, y0, x0 + 8, y1), 4, fill=(228, 30, 43, 255))
     d.text((x0 + 32, y0 + 14), q, font=f1, fill=(255, 255, 255, 255))
     d.text((x0 + 32, y0 + 56), f"Tramo {i+1} · {t}", font=f2, fill=(190, 190, 200, 255))
-    im.save(f"/tmp/vid/ov/low{i+1}.png")
+    im.save(f"/tmp/vid2/ov/low{i+1}.png")
 def titulo():
     im = Image.new("RGBA", (W, H), (8, 8, 12, 236)); d = ImageDraw.Draw(im)
     def c(txt, y, f, fill): d.text(((W - d.textlength(txt, font=f)) / 2, y), txt, font=f, fill=fill)
@@ -32,7 +32,7 @@ def titulo():
     c("Seis agentes y un orquestador · Coca-Cola en el Perú (Arca Continental Lindley)", 500, font("m", 30), (210, 210, 220, 255))
     c("Grupo 2 · Barrionuevo · Cornejo · Leandro · Urbano", 590, font("r", 26), (170, 170, 185, 255))
     c("Datos sintéticos · ERP y CRM simulados", 640, font("r", 22), (140, 140, 155, 255))
-    im.save("/tmp/vid/ov/titulo.png")
+    im.save("/tmp/vid2/ov/titulo.png")
 def guion():
     s = open("/home/claude/ge703-agente-sie-cocacola/docs/examen_final/video/GUION_VIDEO.md", encoding="utf-8").read()
     partes = re.split(r"^## Tramo (\d)", s, flags=re.M)
@@ -69,7 +69,7 @@ for n, txt in g.items():
     dur = TR[n - 1][2]; ch = trozos(txt); total = sum(len(c) for c in ch)
     t, util = 0.6, dur - 1.2; lst = []
     for j, c in enumerate(ch):
-        dd = util * len(c) / total; fn = f"/tmp/vid/ov/sub{n}_{j}.png"; subt(c, fn); lst.append((round(t, 2), round(t + dd, 2), fn)); t += dd
+        dd = util * len(c) / total; fn = f"/tmp/vid2/ov/sub{n}_{j}.png"; subt(c, fn); lst.append((round(t, 2), round(t + dd, 2), fn)); t += dd
     plan[n] = lst
-json.dump(plan, open("/tmp/vid/ov/plan.json", "w"), indent=0)
+json.dump(plan, open("/tmp/vid2/ov/plan.json", "w"), indent=0)
 print({k: len(v) for k, v in plan.items()})

@@ -17,6 +17,9 @@
 .fam{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 22px;align-items:center}.fam .sep{width:1px;height:26px;background:var(--line);margin:0 6px}
 .foto{position:relative;margin:-18px -18px 4px;height:190px;background:radial-gradient(circle at 50% 45%,color-mix(in srgb,var(--c) 22%,transparent),transparent 70%);overflow:hidden}
 .foto img{width:100%;height:100%;object-fit:contain;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+/* fotos del equipo (fondo oscuro): se funden con la tarjeta */
+.foto img:not([src$=".svg"]),.rk img:not([src$=".svg"]),.add img:not([src$=".svg"]){mix-blend-mode:lighten}
+.foto img:not([src$=".svg"]){height:112%;margin-top:-4%}
 .prod:hover .foto img{transform:scale(1.06) translateY(-4px)}
 .foto .ref{position:absolute;left:12px;bottom:8px;font-size:10px;color:rgba(255,255,255,.55);letter-spacing:.06em}
 .etq{position:absolute;top:12px;left:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
@@ -53,6 +56,9 @@
 .chat form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
 .chat input{flex:1;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:999px;color:var(--ink);font:inherit;padding:11px 16px}
 .chat form button{border:0;border-radius:999px;padding:0 16px;font:inherit;font-weight:800;cursor:pointer;color:#fff;background:linear-gradient(135deg,#a78bfa,#6d28d9)}
+.chat form .mic{padding:0 13px;font-size:17px;background:rgba(255,255,255,.1);border:1px solid var(--line)}
+.chat form .mic.on{background:linear-gradient(135deg,#f43f5e,#be123c);border-color:transparent;animation:lat 1s infinite}
+.chat .hd .voz{margin-left:auto;font-size:17px}.chat .hd .voz+button{margin-left:6px}
 .esc3{display:flex;gap:4px;padding:4px 2px}.esc3 i{width:7px;height:7px;border-radius:50%;background:#c4b5fd;animation:lat 1s infinite}.esc3 i:nth-child(2){animation-delay:.2s}.esc3 i:nth-child(3){animation-delay:.4s}
 .toast{left:24px;right:auto}
 body.chat-abierto .carro{left:24px;width:calc(100% - 472px);transform:translate(0,160%)}body.chat-abierto .carro.on{transform:none}
@@ -103,7 +109,7 @@ body.chat-abierto .carro{left:24px;width:calc(100% - 472px);transform:translate(
     <h1 class="reveal" id="hola">Hola.</h1>
     <p class="lead reveal">Elige tus productos y cantidades. Al confirmar, seis agentes revisan tu pedido —stock, paradas de planta, camión, crédito— y te dicen cuándo llega. ¿Dudas? Pregúntale al asistente 💬.</p>
   </div>
-  <div class="panel rank reveal"><h3>📊 Ranking de ventas</h3><p class="sub" id="rk-sub">Paquetes vendidos en los últimos 30 días</p><div id="rk"></div></div>
+  <div class="panel rank reveal"><h3>📊 Ranking de ventas</h3><p class="sub" id="rk-sub">Paquetes vendidos en el mes</p><div id="rk"></div></div>
 </header>
 <div class="fam reveal" id="fam"></div>
 <div class="grid" id="grid"></div>
@@ -113,9 +119,9 @@ body.chat-abierto .carro{left:24px;width:calc(100% - 472px);transform:translate(
 <button class="btn sec" id="vaciar" style="padding:12px 18px">Vaciar</button><button class="btn" id="revisar">Revisar mi pedido →</button></div>
 
 <button class="chatbtn" id="chatbtn" title="Asistente de compras">💬</button>
-<div class="chat" id="chat"><div class="hd"><div class="av">🤖</div><div><b>Asistente de compras</b><small id="chat-modo">Conectando…</small></div><button id="chat-x">✕</button></div>
+<div class="chat" id="chat"><div class="hd"><div class="av">🤖</div><div><b>Asistente de compras</b><small id="chat-modo">Conectando…</small></div><button class="voz" id="chat-voz" title="Leer en voz alta también las respuestas a mensajes escritos">🔇</button><button id="chat-x">✕</button></div>
 <div class="msgs" id="msgs"></div><div class="sugs" id="sugs"></div>
-<form id="chat-f"><input id="chat-q" placeholder="Pregunta o pide: «quiero 12 Inca Kola»" maxlength="500" autocomplete="off"><button>➤</button></form></div>
+<form id="chat-f"><input id="chat-q" placeholder="Pregunta o pide: «quiero 12 Inca Kola»" maxlength="500" autocomplete="off"><button type="button" class="mic" id="chat-mic" title="Hablar: dicta tu mensaje">🎤</button><button>➤</button></form></div>
 
 <div id="modal" class="modal"><div class="mbox" style="max-width:980px"><button class="cerrar" id="mcerrar">✕</button><div id="mcont"></div></div></div>
 
@@ -129,9 +135,16 @@ function modal(html,cerrable=true){$("#mcont").innerHTML=html;$("#modal").classL
 function cerrar(){if($("#modal").dataset.c)$("#modal").classList.remove("on")}
 $("#mcerrar").onclick=cerrar;addEventListener("keydown",e=>{if(e.key==="Escape")cerrar()});
 async function cargar(){YO=await api("/api/yo");$("#cli").textContent=YO.nombre;$("#hola").innerHTML=`Hola, <em>${esc(YO.nombre)}.</em>`;
-$("#fn").textContent="Fecha de negocio simulada: "+larga(YO.fecha_negocio);CAT=await api("/api/tienda/catalogo");pintarFam();pintar();pintarRank()}
+$("#fn").textContent="Hoy: "+larga(YO.fecha_negocio);CAT=await api("/api/tienda/catalogo");pintarFam();pintar();pintarRank()}
 async function recargar(){CAT=await api("/api/tienda/catalogo");pintar();pintarRank()}
-function pintarRank(){const l=[...CAT].sort((a,b)=>a.puesto-b.puesto);$("#rk-sub").textContent=`Paquetes vendidos en los últimos ${l[0]?.dias||30} días, hasta el ${dm(YO.fecha_negocio)} · se actualiza con cada pedido`;
+/* el ranking es de todos los clientes: se consulta cada 15 s y se repinta solo si alguien compró */
+let firmaRank="";const firma=l=>l.map(x=>x.id_producto+":"+x.vendidos).sort().join("|");
+async function vigilarRanking(){if(document.hidden||!CAT.length)return;try{const r=await api("/api/tienda/ranking");const f=firma(r);
+if(f===firmaRank)return;
+for(const x of r){const p=CAT.find(c=>c.id_producto===x.id_producto);if(p)for(const k of ["puesto","vendidos","pedidos","hoy","popularidad","estado_venta","estado_venta_texto","dias","periodo","desde"])p[k]=x[k]}
+pintarRank();toast("📊 El ranking de ventas se actualizó con nuevas compras.")}catch(e){}}
+setInterval(vigilarRanking,15000);
+function pintarRank(){firmaRank=firma(CAT);const l=[...CAT].sort((a,b)=>a.puesto-b.puesto);$("#rk-sub").textContent=`Paquetes vendidos en ${l[0]?.periodo||"el mes"} (del ${dm(l[0]?.desde||YO.fecha_negocio)} al ${dm(YO.fecha_negocio)}) por todos los clientes · se actualiza solo con cada compra y se reinicia al cerrar el mes`;
 $("#rk").innerHTML=l.map(p=>{const c=(FAM[p.familia]||["","#a78bfa"])[1];return`<div class="rk" data-p="${p.id_producto}"><div class="p">${p.puesto}</div><img src="${p.imagen}" alt=""><div><div class="n">${esc(p.nombre)} <span class="ev ${p.estado_venta}" style="font-size:10px;padding:2px 7px;margin-left:4px">${esc(p.estado_venta_texto)}</span></div><div class="bar"><span data-w="${Math.max(p.popularidad*100,2)}" style="background:linear-gradient(90deg,${c},#ff8a00)"></span></div></div><div class="v"><b>${p.vendidos}</b> paq${p.hoy?`<div style="color:#86efac">↗ ${p.hoy} hoy</div>`:""}</div></div>`}).join("");
 setTimeout(()=>$$("#rk .bar span").forEach(x=>x.style.width=x.dataset.w+"%"),120);
 $$("#rk .rk").forEach(r=>r.onclick=()=>{filtro="Todos";pintarFam();pintar();const el=$(`.prod[data-p="${r.dataset.p}"]`);if(el){el.scrollIntoView({behavior:"smooth",block:"center"});el.animate([{boxShadow:"0 0 0 3px #fff"},{boxShadow:"0 0 0 0 transparent"}],{duration:1400})}})}
@@ -148,7 +161,7 @@ return`<div class="prod reveal ${q?"sel":""}" style="--c:${c}" data-p="${pid(p)}
 <div><h3>${ic} ${esc(p.nombre)}</h3><div class="pre">${esc(p.presentacion)}</div></div>
 <div class="precio"><b>${S(p.precio_con_igv)}</b><s>${S(p.precio_lista_con_igv)}</s><span class="desc">−${Math.round(p.descuento*100)} %</span></div>
 <div style="font-size:12px;color:var(--mut);margin-top:-6px">por paquete, con IGV</div>${disp(p)}
-<div class="pop"><div class="l"><span>Puesto ${p.puesto} de ${CAT.length} en ventas</span><span>${p.vendidos} paq · ${p.dias} días</span></div><div class="bar"><span style="width:${Math.max(p.popularidad*100,2)}%"></span></div></div>
+<div class="pop"><div class="l"><span>Puesto ${p.puesto} de ${CAT.length} en ventas</span><span>${p.vendidos} paq en ${esc(p.periodo||"el mes")}</span></div><div class="bar"><span style="width:${Math.max(p.popularidad*100,2)}%"></span></div></div>
 ${p.precio_vigente?"":`<div class="nota">Precio de tu lista vigente desde el ${dm(p.vigente_desde)}</div>`}
 <div class="mas">${[6,12,24].map(n=>`<button class="chip" data-n="${n}">+${n}</button>`).join("")}</div>
 <div class="step"><button data-d="-1">−</button><input type="number" min="0" max="5000" value="${q}"><button data-d="1">+</button></div></div>`}).join("");
@@ -204,13 +217,29 @@ function cerrarChat(){$("#chat").classList.remove("on");document.body.classList.
 function abrirChat(){$("#chat").classList.add("on");if(innerWidth>1000)document.body.classList.add("chat-abierto");if(!chatIni){chatIni=true;preguntar("Hola",true)}setTimeout(()=>$("#chat-q").focus(),200)}
 $("#chatbtn").onclick=()=>$("#chat").classList.contains("on")?cerrarChat():abrirChat();$("#chat-x").onclick=cerrarChat;
 $("#chat-f").onsubmit=e=>{e.preventDefault();const q=$("#chat-q").value.trim();if(q){$("#chat-q").value="";preguntar(q)}};
-async function preguntar(q,oculta){if(!oculta)burbuja("u",esc(q));const w=burbuja("a",'<div class="esc3"><i></i><i></i><i></i></div>');sugs([]);
+async function preguntar(q,oculta,porVoz){if(!oculta)burbuja("u",esc(q));const w=burbuja("a",'<div class="esc3"><i></i><i></i><i></i></div>');sugs([]);
 try{const r=await api("/api/tienda/chat",{mensaje:q,carrito:Q,historial:HIST});HIST.push({rol:"cliente",texto:q},{rol:"asistente",texto:r.respuesta});HIST=HIST.slice(-8);
 $("#chat-modo").textContent=r.modo==="ia"?`✦ IA generativa${r.modelo?" · "+r.modelo:""} · cifras verificadas`:"Modo reglas · sin IA en este momento";
 let h=esc(r.respuesta);for(const a of r.agregar||[]){const p=CAT.find(x=>x.id_producto===a.id_producto);if(!p)continue;
 h+=`<div class="add"><img src="${p.imagen}" alt=""><span>${esc(p.nombre)} × <b>${a.cantidad}</b><br><small style="color:var(--mut)">≈ ${S(a.cantidad*p.precio_con_igv)}</small></span><button data-p="${p.id_producto}" data-q="${a.cantidad}">+ Al carrito</button></div>`}
 h+=`<span class="md">${r.modo==="ia"?"✦ IA":"reglas"}</span>`;w.innerHTML=h;
 w.querySelectorAll(".add button").forEach(b=>b.onclick=()=>{Q[b.dataset.p]=(Q[b.dataset.p]||0)+ +b.dataset.q;pintar();b.disabled=true;b.textContent="✔ Agregado";toast("Agregado al carrito. Revísalo y confírmalo cuando quieras.")});
-sugs(r.sugerencias);$("#msgs").scrollTop=1e6}catch(e){w.innerHTML=esc("No pude responder: "+e.message)}}
+sugs(r.sugerencias);$("#msgs").scrollTop=1e6;if(!oculta&&(VOZ||porVoz))hablar(r.respuesta)}catch(e){w.innerHTML=esc("No pude responder: "+e.message)}}
+/* ---------------- voz: dictado (micrófono) y lectura de respuestas ---------------- */
+const Reco=window.SpeechRecognition||window.webkitSpeechRecognition;let reco=null,escuchando=false,VOZ=localStorage.getItem("sie-voz")==="1";
+function pintarVoz(){$("#chat-voz").textContent=VOZ?"🔊":"🔇";$("#chat-voz").title=VOZ?"Todas las respuestas en voz alta: activado":"Si hablas con 🎤 el asistente te responde en voz alta. Activa esto para que también lea las respuestas a mensajes escritos"}
+function hablar(t){if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(t).replace(/S\/ ?/g,"soles "));u.lang="es-PE";
+const v=speechSynthesis.getVoices().find(x=>/^es/i.test(x.lang));if(v)u.voice=v;speechSynthesis.speak(u)}
+$("#chat-voz").onclick=()=>{VOZ=!VOZ;localStorage.setItem("sie-voz",VOZ?"1":"0");pintarVoz();if(!VOZ&&window.speechSynthesis)speechSynthesis.cancel();toast(VOZ?"El asistente leerá en voz alta todas sus respuestas.":"Solo leerá en voz alta cuando le hables con 🎤.")};
+if(!window.speechSynthesis)$("#chat-voz").style.display="none";pintarVoz();
+if(!Reco){$("#chat-mic").title="Tu navegador no permite dictar. Usa Chrome o Edge.";$("#chat-mic").style.opacity=.45}
+$("#chat-mic").onclick=()=>{if(!Reco){toast("Tu navegador no permite dictar por voz. Ábrelo en Chrome o Edge.");return}
+if(escuchando){reco.stop();return}if(window.speechSynthesis)speechSynthesis.cancel();
+reco=new Reco();reco.lang="es-PE";reco.interimResults=true;reco.continuous=false;reco.maxAlternatives=1;let final="";
+reco.onstart=()=>{escuchando=true;$("#chat-mic").classList.add("on");$("#chat-q").placeholder="Te escucho… habla ahora"};
+reco.onresult=e=>{let parcial="";for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i][0].transcript;if(e.results[i].isFinal)final+=x;else parcial+=x}$("#chat-q").value=(final+parcial).trim()};
+reco.onerror=e=>{const m={"not-allowed":"Permite el uso del micrófono en el navegador para dictar.","service-not-allowed":"Permite el uso del micrófono en el navegador para dictar.","no-speech":"No te escuché. Pulsa 🎤 e inténtalo otra vez.","audio-capture":"No encontré un micrófono conectado.","network":"El dictado por voz necesita conexión a internet."}[e.error];if(m)toast(m)};
+reco.onend=()=>{escuchando=false;$("#chat-mic").classList.remove("on");$("#chat-q").placeholder="Pregunta o pide: «quiero 12 Inca Kola»";const q=$("#chat-q").value.trim();if(final.trim()&&q){$("#chat-q").value="";preguntar(q,false,true)}};
+try{reco.start()}catch(e){toast("No pude activar el micrófono: "+e.message)}};
 cargar().catch(e=>toast(e.message));
 </script></body></html>

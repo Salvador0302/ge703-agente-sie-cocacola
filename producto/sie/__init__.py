@@ -4,4 +4,4 @@ Sistema de agentes por proceso con un orquestador. Incremento PC3: agente comerc
 sobre el contrato CRM–ERP I8. Datos sintéticos; ningún valor corresponde a ACL.
 """
 
-__version__ = "5.1.0"
+__version__ = "5.2.0"
